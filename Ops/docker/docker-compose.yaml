@@ -393,10 +393,10 @@ services:
   alloy:
     <<: *observability
     image: grafana/alloy:v1.23.0
-    command: [run, --server.http.listen-addr=0.0.0.0:12345, --storage.path=/var/lib/alloy, /etc/alloy]
+    command: [run, --server.http.listen-addr=0.0.0.0:12345, --storage.path=/var/lib/alloy, /config]
     volumes:
-      - ../observability/alloy/otlp.alloy:/etc/alloy/otlp.alloy:ro
-      - ../observability/alloy/docker.alloy:/etc/alloy/docker.alloy:ro
+      - ../observability/alloy/otlp.alloy:/config/otlp.alloy:ro
+      - ../observability/alloy/docker.alloy:/config/docker.alloy:ro
       - alloy_data:/var/lib/alloy
     ports: ["127.0.0.1:4317:4317", "127.0.0.1:4318:4318"]
     depends_on: { docker-proxy: { condition: service_started } }

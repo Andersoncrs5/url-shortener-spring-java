@@ -35,7 +35,6 @@ The system combines:
 * **Grafana Alloy**
 * **Docker Compose**
 * **Kubernetes**
-* **Argo CD**
 * **Jenkins**
 
 The infrastructure is intentionally close to what could be found in a production-oriented distributed backend environment.
@@ -249,7 +248,9 @@ The project supports the three main observability signals:
                   VictoriaMetrics
 ```
 
-This makes it possible to correlate application behavior with infrastructure metrics and distributed traces.
+Every log line of the services carries the trace id, so Grafana goes from a log to its trace and back.
+
+Grafana starts with **17 dashboards** (every container has one) and **14 alerts**, already loaded. See [`Ops/README.md`](Ops/README.md#dashboards).
 
 ---
 
@@ -272,7 +273,7 @@ The environment runs:
 
 TiDB provides a MySQL-compatible SQL interface while using TiKV as its distributed storage layer.
 
-The project also includes TiFlash to explore the analytical side of the TiDB ecosystem.
+TiFlash keeps a columnar copy of every table. The *business* dashboard queries TiDB directly, and its analytical queries are answered by TiFlash.
 
 ---
 
@@ -301,9 +302,11 @@ This allows database changes to become asynchronous events consumed by independe
 The CDC infrastructure is automatically configured through the scripts under:
 
 ```text
-tidb/
-└── changefeed-setup.sh
+Ops/docker/tidb/changefeed-setup.sh
 ```
+
+A changefeed only sees changes made after it exists; it does not copy rows that were already there. That is why the changefeeds are created before the tables.
+Password hashes, refresh tokens and API key hashes never leave the write database.
 
 ---
 
@@ -366,51 +369,13 @@ This is particularly useful for components that interact with:
 
 # Containerization
 
-Each application provides its own Dockerfile.
-
-The root `docker-compose.yaml` orchestrates the complete environment.
-
-```text
-docker-compose.yaml
-│
-├── Applications
-├── TiDB
-├── TiKV
-├── TiFlash
-├── TiCDC
-├── Kafka
-├── MongoDB
-├── Dragonfly
-└── Observability Stack
-```
-
-All components communicate through the dedicated Docker network:
-
-```text
-url_shot_java
-```
+The three services share one Dockerfile, `Ops/docker/app.Dockerfile`, and `Ops/docker/docker-compose.yaml` runs the complete environment.
 
 ---
 
 # Kubernetes
 
-The repository also contains Kubernetes-related infrastructure under:
-
-```text
-k8s/
-├── argo/
-├── db/
-└── jenkins/
-```
-
-The goal is to experiment with deploying the system beyond the local Docker Compose environment and explore concepts such as:
-
-* Kubernetes workloads
-* Infrastructure configuration
-* CI/CD
-* GitOps
-* Argo CD
-* Jenkins
+`Ops/k8s` runs the same system on Kubernetes, with the same configuration files and dashboards. Pods run without root, the network is closed by default and each workload receives only its own secrets. See [`Ops/README.md`](Ops/README.md#kubernetes).
 
 ---
 
@@ -418,22 +383,18 @@ The goal is to experiment with deploying the system beyond the local Docker Comp
 
 ```text
 .
-├── alloy/                 # Grafana Alloy configuration
-├── api/                   # Read API application
-├── demo/                  # Main/write-side application
-├── notify/                # Notification service
-├── docs/                  # Architecture documentation
-├── grafana/               # Grafana provisioning
-├── k8s/                   # Kubernetes infrastructure
-├── mongo/                 # MongoDB initialization
-├── monitoring/            # Monitoring exporters/configuration
-├── prometheus/            # Metrics configuration
-├── tempo/                 # Distributed tracing configuration
-├── tidb/                  # TiDB and TiCDC configuration
-└── docker-compose.yaml    # Complete local environment
+├── APIs/
+│   ├── demo/              # Write API
+│   ├── api/               # Read API
+│   └── notify/            # Notification service
+├── Ops/
+│   ├── docker/            # Docker Compose, images, database setup, smoke test
+│   ├── k8s/               # Kubernetes (kustomize)
+│   ├── observability/     # Grafana, metrics, logs, traces, alerts
+│   └── jenkins/           # Jenkins image, configuration as code, pipelines
+├── .github/workflows/     # CI
+└── docs/                  # Architecture documentation
 ```
-
-Detailed documentation for each application is available in its respective directory.
 
 ---
 
@@ -456,20 +417,16 @@ For local development of the Java applications:
 
 ## Start the complete environment
 
-Clone the repository:
-
 ```bash
-git clone <repository-url>
-cd url-shortener
+git clone https://github.com/andersoncrs5/url-shortener-spring-java.git
+cd url-shortener-spring-java/Ops/docker
+
+./init-env.sh                                            # creates .env with random passwords
+docker compose --profile observability up -d --build     # services, databases and Grafana
+./smoke_test.py                                          # 30 end-to-end checks
 ```
 
-Start the infrastructure:
-
-```bash
-docker compose up --build
-```
-
-The first startup may take some time because the environment initializes several distributed components and databases.
+Passwords are in `Ops/docker/.env`, which is not committed. Without a profile, only the services and their databases start; `--profile full` adds Jenkins and the tools.
 
 ---
 
@@ -479,15 +436,13 @@ Once the environment is running, some of the main interfaces are available at:
 
 | Service                      | Address                 |
 | ---------------------------- | ----------------------- |
-| Write/Demo API               | `http://localhost:8080` |
-| Read API                     | `http://localhost:8888` |
+| Write API                    | `http://localhost:8080` |
+| Read API (opens short links) | `http://localhost:8888` |
 | Grafana                      | `http://localhost:3000` |
+| Mailpit (sent e-mails)       | `http://localhost:8025` |
+| Jenkins                      | `http://localhost:8090` |
+| AKHQ                         | `http://localhost:8082` |
 | Prometheus / VictoriaMetrics | `http://localhost:9090` |
-| AKHQ                         | `http://localhost:8081` |
-| MongoDB                      | `localhost:27017`       |
-| TiDB                         | `localhost:4000`        |
-| Kafka                        | `localhost:9092`        |
-| Dragonfly                    | `localhost:6379`        |
 
 Some services are infrastructure components and are not intended to be accessed directly by end users.
 
@@ -539,7 +494,6 @@ The project explores:
 * Containerization
 * Kubernetes
 * CI/CD
-* GitOps
 
 ---
 
@@ -560,15 +514,24 @@ The project intentionally combines these technologies to make those questions pr
 
 ---
 
+# Access control
+
+| Role | Write API and Read API |
+| ---- | ---------------------- |
+| `USER` | Given at registration. Manages and reads only their own URLs, rules and tags |
+| `ADMIN` | Also reaches other people's data, lists users and dead letters, and manages API keys |
+| `SUPER_ADMIN` | Same access as `ADMIN`; created at startup from `SUPER_ADMIN_*` |
+
+Being logged in is never enough: every operation on a resource checks its owner or the role. Grafana, Jenkins, Kubernetes and each database have their own users and roles, listed in [`Ops/README.md`](Ops/README.md#access-control).
+
+---
+
 # Documentation
 
-Each major application contains its own documentation.
-
-* `api/README.md` — Read API
-* `demo/README.md` — Main application
-* `notify/README.md` — Notification service
-
-The architecture diagram and infrastructure configurations are maintained at the repository level.
+* [`APIs/demo/README.md`](APIs/demo/README.md): Write API
+* [`APIs/api/README.md`](APIs/api/README.md): Read API
+* [`APIs/notify/README.md`](APIs/notify/README.md): Notification service
+* [`Ops/README.md`](Ops/README.md): Docker, Kubernetes, observability and Jenkins
 
 ---
 

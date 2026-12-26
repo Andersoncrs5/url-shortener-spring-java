@@ -40,7 +40,7 @@ The main layers are organized around business capabilities rather than framework
           │ Persistence      │   │ Messaging        │
           │                  │   │                  │
           │ jOOQ / SQL       │   │ Kafka            │
-          │ PostgreSQL       │   │ Outbox           │
+          │ TiDB             │   │ Outbox           │
           └──────────────────┘   └──────────────────┘
 ```
 
@@ -62,7 +62,6 @@ This keeps the business logic independent from persistence, messaging, HTTP, and
 * URL access rules
 * URL redirect rules
 * URL tags and tag relationships
-* QR Code support
 * URL expiration and status management
 
 ### Authentication & Authorization
@@ -364,7 +363,7 @@ This allows tests to execute against real infrastructure components instead of r
 | Spring Boot       | Application framework            |
 | Spring Security   | Authentication and authorization |
 | jOOQ              | Type-safe SQL / persistence      |
-| PostgreSQL        | Relational database              |
+| TiDB              | Relational database              |
 | Flyway            | Database migrations              |
 | Kafka             | Event streaming                  |
 | Redis             | Caching                          |
@@ -470,6 +469,8 @@ V10 → Outbox Events
 V11 → Permissions
 V12 → API Key Permissions
 V13 → ShedLock
+V14 → Hashed refresh tokens (everyone logs in again) and rule indexes
+V15 → A role can be granted by the system, without an author
 ```
 
 ---
@@ -483,19 +484,11 @@ Before running the application, make sure the following are available:
 * Java
 * Maven
 * Docker
-* PostgreSQL
-* Redis
-* Kafka
+* TiDB, Dragonfly and Kafka: `docker compose up -d` in `Ops/docker`
 
 For integration tests, Docker is required because Testcontainers manages the required infrastructure.
 
 ## Build
-
-```bash
-./mvnw clean package
-```
-
-or:
 
 ```bash
 mvn clean package
@@ -504,38 +497,20 @@ mvn clean package
 ## Run
 
 ```bash
-./mvnw spring-boot:run
+mvn spring-boot:run -Dspring-boot.run.profiles=development
 ```
 
 The application can also be executed using Docker.
 
 ```bash
-docker build -t url-shortener-write-api .
+docker build -f Ops/docker/app.Dockerfile --build-arg SERVICE=demo -t write-api .   # from the repository root
 ```
 
 ---
 
 # CI/CD
 
-The repository contains a `Jenkinsfile` defining the project's CI/CD pipeline.
-
-The pipeline can be used to automate:
-
-```text
-Build
-  │
-  ▼
-Tests
-  │
-  ▼
-Package
-  │
-  ▼
-Docker Image
-  │
-  ▼
-Deployment
-```
+GitHub Actions (`.github/workflows/ci.yml`) and Jenkins (`Ops/jenkins/Jenkinsfile`) run the tests and build the image. Jenkins also scans it for vulnerabilities.
 
 ---
 
