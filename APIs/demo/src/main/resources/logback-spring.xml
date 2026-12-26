@@ -1,19 +1,22 @@
 <configuration>
 
-    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
-        <encoder>
-            <pattern>%d{HH:mm:ss} %-5level [%X{traceId:-}] %logger - %msg%n</pattern>
-        </encoder>
-    </appender>
+    <!-- Fora de desenvolvimento e teste o log sai em JSON no console. O agente do OpenTelemetry envia
+         as mesmas linhas para o coletor e preenche trace_id e span_id. -->
+    <springProfile name="!development &amp; !test">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="net.logstash.logback.encoder.LogstashEncoder"/>
+        </appender>
+    </springProfile>
 
-    <appender name="FILE" class="ch.qos.logback.core.FileAppender">
-        <file>logs/app.log</file>
-
-        <encoder class="net.logstash.logback.encoder.LogstashEncoder"/>
-    </appender>
+    <springProfile name="development | test">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>%d{HH:mm:ss} %-5level [%X{trace_id:-}] %logger - %msg%n</pattern>
+            </encoder>
+        </appender>
+    </springProfile>
 
     <root level="INFO">
-        <appender-ref ref="FILE"/>
         <appender-ref ref="CONSOLE"/>
     </root>
 

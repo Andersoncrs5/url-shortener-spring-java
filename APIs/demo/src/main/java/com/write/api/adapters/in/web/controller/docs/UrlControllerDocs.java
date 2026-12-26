@@ -7,11 +7,9 @@ import com.write.api.adapters.in.web.shared.response.ResponseHttp;
 import com.write.api.application.dto.url.CreateUrlDTO;
 import com.write.api.application.dto.url.UpdateUrlDTO;
 import com.write.api.application.dto.url.UrlResponseDTO;
-import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.api.key.ApiKey;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.shared.validation.snowflake.IsId;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -27,9 +25,7 @@ import org.springframework.web.bind.annotation.*;
 public interface UrlControllerDocs {
 
     @ApiKey
-    @Idempotent
     @PostMapping("/internal")
-    @RateLimiter(name = "create-internal")
     @Operation(
             summary = "Create short URL using API Key",
             description = """
@@ -160,9 +156,7 @@ public interface UrlControllerDocs {
             @RequestHeader("X-API-KEY") @NotBlank String key
     );
 
-    @Idempotent
     @PostMapping
-    @RateLimiter(name = "create")
     @Operation(
             summary = "Create short URL",
             description = """
@@ -279,9 +273,7 @@ public interface UrlControllerDocs {
             @AuthenticationPrincipal UserPrincipal principal
     );
 
-    @Idempotent
     @DeleteMapping("/{id}")
-    @RateLimiter(name = "delete")
     @Operation(
             summary = "Delete URL",
             description = """
@@ -362,9 +354,7 @@ public interface UrlControllerDocs {
             String idempotencyKey
     );
 
-    @Idempotent
     @DeleteMapping("/{id}/force")
-    @RateLimiter(name = "delete")
     @Operation(
             summary = "Permanently delete URL",
             description = """
@@ -445,9 +435,7 @@ public interface UrlControllerDocs {
             String idempotencyKey
     );
 
-    @Idempotent
     @PatchMapping("/{id}")
-    @RateLimiter(name = "update")
     @Operation(
             summary = "Update URL",
             description = """

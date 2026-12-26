@@ -1,5 +1,7 @@
 package com.write.api.adapters.in.web.controller.provider;
 
+import com.write.api.infrastructure.config.api.idempotent.Idempotent;
+import com.write.api.adapters.in.web.shared.annotations.security.RequireAdmin;
 import com.write.api.adapters.in.web.controller.docs.ApiKeyControllerDocs;
 import com.write.api.adapters.in.web.mapper.ApiKeyMapper;
 import com.write.api.adapters.in.web.shared.annotations.RestApiController;
@@ -17,11 +19,8 @@ import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
 
-@Slf4j
 @RequiredArgsConstructor
 @RestApiController("v1/api-key")
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -32,19 +31,9 @@ public class ApiKeyController implements ApiKeyControllerDocs {
     UpdateApiKeyUseCase updateApiKey;
     ApiKeyMapper mapper;
 
-    @GetMapping("/test-logs")
-    @RateLimiter(name = "test")
-    public void create() {
-        log.info("Test INFO");
-        log.warn("Test WARN");
-        log.debug("Test DEBUG");
-        log.trace("Test Trace");
-    }
-
-    public ResponseEntity<String> test(String key) {
-        return ResponseEntity.ok(key);
-    }
-
+    @Idempotent
+    @RateLimiter(name = "create")
+    @RequireAdmin
     public ResponseEntity<ResponseHttp<String>> create(
             CreateApiKeyDTO dto,
             String idempotencyKey,
@@ -68,6 +57,9 @@ public class ApiKeyController implements ApiKeyControllerDocs {
                 );
     }
 
+    @Idempotent
+    @RateLimiter(name = "update")
+    @RequireAdmin
     public ResponseEntity<ResponseHttp<ApiKeyDTO>> update(
             Long id,
             UpdateApiKeyDTO dto,
@@ -92,6 +84,9 @@ public class ApiKeyController implements ApiKeyControllerDocs {
                 );
     }
 
+    @Idempotent
+    @RateLimiter(name = "delete")
+    @RequireAdmin
     public ResponseEntity<ResponseHttp<Void>> delete(
             Long id,
             String idempotencyKey,

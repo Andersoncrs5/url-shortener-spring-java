@@ -68,7 +68,7 @@ public class DeleteUserByIdUserService implements DeleteByIdUserUseCase {
                 user.getName()
         ));
 
-        if (executed.isFailure()) return Result.failure(outboxResult.getErrors(), outboxResult.getStatusCode());
+        if (executed.isFailure()) return Result.failure(executed.getErrors(), executed.getStatusCode());
 
         return Result.success(200);
     }

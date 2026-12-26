@@ -1,13 +1,4 @@
 management:
-  tracing:
-    enabled: true
-    sampling:
-      probability: 1.0
-    propagation:
-      type: [ w3c, b3 ]
-  otlp:
-    tracing:
-      endpoint: http://localhost:4318/v1/traces
   metrics:
     enable:
       http: true
@@ -18,10 +9,6 @@ management:
       exposure:
         include: '*'
 logging:
-  file:
-    name: logs/app.log
-  pattern:
-    level: "%5p [demo,%X{traceId:-},%X{spanId:-}]"
   level:
     com.write.api: DEBUG
     org.springframework.web: DEBUG
@@ -110,17 +97,17 @@ resilience4j:
 
 spring:
   application:
-    name: demo
+    name: write-api
   super-adm:
     name: superadm
     email: superadm@gmail.com
-    password: 12345678
+    password: ${SUPER_ADMIN_PASSWORD:12345678}
   security:
     exp:
       token: 24
-      refresh: 444444
+      refresh: 168
     jwt:
-      secret: 5438y43v734vb7t40yt7y7rft47r7tv43htf3ht40f7t430ft0ft3t4fh94t3r3653667586578784658467867846786667v
+      secret: ${JWT_SECRET:development-only-secret-do-not-use-in-any-shared-environment}
   datasource:
     url: jdbc:mysql://localhost:4000/url_shortener
     username: root
@@ -162,6 +149,7 @@ app:
         - "GET"
         - "POST"
         - "PUT"
+        - "PATCH"
         - "DELETE"
         - "OPTIONS"
       allowed-headers:

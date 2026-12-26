@@ -44,7 +44,7 @@ class PublishFailedOutboxEventsServiceTest extends BaseServiceTest {
     void setup() {
         event1 = new OutboxEventModel();
         event1.setId(1L);
-        event1.setAggregateType(AggregateTypeEnum.ADMINS);
+        event1.setAggregateType(AggregateTypeEnum.USER);
         event1.setAggregateId(10L);
         event1.setEventType(EventTypeEnum.ADMINS_NOTIFICATION);
         event1.setTopic(TopicEnum.NOTIFY_ADMINS);
@@ -56,7 +56,7 @@ class PublishFailedOutboxEventsServiceTest extends BaseServiceTest {
 
         event2 = new OutboxEventModel();
         event2.setId(2L);
-        event2.setAggregateType(AggregateTypeEnum.ADMINS);
+        event2.setAggregateType(AggregateTypeEnum.USER);
         event2.setAggregateId(11L);
         event2.setEventType(EventTypeEnum.ADMINS_NOTIFICATION);
         event2.setTopic(TopicEnum.NOTIFY_ADMINS);
@@ -88,6 +88,17 @@ class PublishFailedOutboxEventsServiceTest extends BaseServiceTest {
                 .isEqualTo(OutboxStatusEnum.FAILED_NOTIFICATION_SENT);
         assertThat(saved.get(1).getStatus())
                 .isEqualTo(OutboxStatusEnum.FAILED_NOTIFICATION_SENT);
+    }
+
+    @Test
+    void shouldNotNotifyAboutAFailedNotification() {
+        event1.setAggregateType(AggregateTypeEnum.ADMINS);
+        when(repository.findByStatus(OutboxStatusEnum.FAILED, 100)).thenReturn(List.of(event1));
+
+        service.execute();
+
+        verifyNoInteractions(outbox);
+        assertThat(event1.getStatus()).isEqualTo(OutboxStatusEnum.FAILED_NOTIFICATION_SENT);
     }
 
     @Test

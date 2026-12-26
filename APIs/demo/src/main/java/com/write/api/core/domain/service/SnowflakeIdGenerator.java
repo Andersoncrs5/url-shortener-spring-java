@@ -25,6 +25,9 @@ public class SnowflakeIdGenerator {
     public synchronized long nextId() {
         long timestamp = System.currentTimeMillis();
 
+        // Relógio voltou (NTP): segue do último instante para não repetir id.
+        timestamp = Math.max(timestamp, lastTimestamp);
+
         if (timestamp == lastTimestamp) {
             sequence = (sequence + 1) & maxSequence;
             if (sequence == 0) {

@@ -1,5 +1,6 @@
 package com.write.api.application.dto.urlRedirectRule;
 
+import com.write.api.shared.validation.url.HttpUrl;
 import com.write.api.core.domain.enums.BrowserEnum;
 import com.write.api.core.domain.enums.ContinentEnum;
 import com.write.api.core.domain.enums.MatchTypeEnum;
@@ -41,6 +42,7 @@ public record CreateUrlRedirectRuleDTO(
                 max = 2048,
                 message = "Redirect URL must not exceed 2048 characters"
         )
+        @HttpUrl
         String redirectUrl,
 
         @Min(

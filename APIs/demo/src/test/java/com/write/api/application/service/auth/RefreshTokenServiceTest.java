@@ -1,5 +1,8 @@
 package com.write.api.application.service.auth;
 
+import java.util.List;
+import com.write.api.core.domain.service.TokenHasher;
+import com.write.api.application.dto.user.UserResponseDTO;
 import com.write.api.application.dto.auth.AuthTokenResponseDTO;
 import com.write.api.application.shared.Result;
 import com.write.api.infrastructure.config.security.jwt.TokenService;
@@ -41,6 +44,7 @@ class RefreshTokenServiceTest {
         refreshToken = "old-refresh-token";
 
         user = new UserModel();
+        user.setActive(true);
         user.setId(1L);
         user.setName("john");
         user.setEmail("john@test.com");
@@ -50,7 +54,7 @@ class RefreshTokenServiceTest {
         response = new AuthTokenResponseDTO(
                 "new-access-token",
                 "new-refresh-token",
-                user,
+                UserResponseDTO.from(user, List.of()),
                 Collections.emptyList()
         );
     }
@@ -60,7 +64,7 @@ class RefreshTokenServiceTest {
         when(service.validateTokenV2(refreshToken))
                 .thenReturn(Result.success("1"));
 
-        when(repository.findByRefreshToken(refreshToken))
+        when(repository.findByRefreshToken(TokenHasher.sha256(refreshToken)))
                 .thenReturn(Optional.of(user));
 
         when(service.createTokens(user))
@@ -82,11 +86,11 @@ class RefreshTokenServiceTest {
         verify(repository).save(userCaptor.capture());
 
         UserModel savedUser = userCaptor.getValue();
-        assertThat(savedUser.getRefreshToken()).isEqualTo("new-refresh-token");
+        assertThat(savedUser.getRefreshToken()).isEqualTo(TokenHasher.sha256("new-refresh-token"));
 
         InOrder order = inOrder(service, repository);
         order.verify(service).validateTokenV2(refreshToken);
-        order.verify(repository).findByRefreshToken(refreshToken);
+        order.verify(repository).findByRefreshToken(TokenHasher.sha256(refreshToken));
         order.verify(service).createTokens(user);
         order.verify(repository).save(user);
 
@@ -118,20 +122,20 @@ class RefreshTokenServiceTest {
         when(service.validateTokenV2(refreshToken))
                 .thenReturn(Result.success("1"));
 
-        when(repository.findByRefreshToken(refreshToken))
+        when(repository.findByRefreshToken(TokenHasher.sha256(refreshToken)))
                 .thenReturn(Optional.empty());
 
         Result<AuthTokenResponseDTO> result = refreshTokenService.execute(refreshToken);
 
         assertThat(result).isNotNull();
         assertThat(result.isFailure()).isTrue();
-        assertThat(result.getStatusCode()).isEqualTo(404);
-        assertThat(result.getErrors().getFirst()).isEqualTo("User not found");
+        assertThat(result.getStatusCode()).isEqualTo(401);
+        assertThat(result.getErrors().getFirst()).isEqualTo("Token inválido.");
         assertThat(result.getValue()).isNull();
 
         InOrder order = inOrder(service, repository);
         order.verify(service).validateTokenV2(refreshToken);
-        order.verify(repository).findByRefreshToken(refreshToken);
+        order.verify(repository).findByRefreshToken(TokenHasher.sha256(refreshToken));
 
         verify(service, never()).createTokens(any());
         verify(repository, never()).save(any());
@@ -144,7 +148,7 @@ class RefreshTokenServiceTest {
         when(service.validateTokenV2(refreshToken))
                 .thenReturn(Result.success("999"));
 
-        when(repository.findByRefreshToken(refreshToken))
+        when(repository.findByRefreshToken(TokenHasher.sha256(refreshToken)))
                 .thenReturn(Optional.of(user));
 
         Result<AuthTokenResponseDTO> result = refreshTokenService.execute(refreshToken);
@@ -157,7 +161,7 @@ class RefreshTokenServiceTest {
 
         InOrder order = inOrder(service, repository);
         order.verify(service).validateTokenV2(refreshToken);
-        order.verify(repository).findByRefreshToken(refreshToken);
+        order.verify(repository).findByRefreshToken(TokenHasher.sha256(refreshToken));
 
         verify(service, never()).createTokens(any());
         verify(repository, never()).save(any());

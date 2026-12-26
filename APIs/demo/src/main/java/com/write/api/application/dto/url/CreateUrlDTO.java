@@ -1,5 +1,6 @@
 package com.write.api.application.dto.url;
 
+import com.write.api.shared.validation.url.HttpUrl;
 import com.write.api.core.domain.enums.UrlAccessTypeEnum;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotBlank;
@@ -14,6 +15,7 @@ public record CreateUrlDTO(
                 max = 2048,
                 message = "Original URL must not exceed 2048 characters"
         )
+        @HttpUrl
         String originalUrl,
 
         @Size(
@@ -32,6 +34,7 @@ public record CreateUrlDTO(
                 max = 500,
                 message = "Favicon URL must not exceed 500 characters"
         )
+        @HttpUrl
         String faviconUrl,
 
         @Size(

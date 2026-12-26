@@ -124,6 +124,24 @@ public class JooqOutboxEventRepository extends JooqRepository implements IOutbox
         return value == null ? null : value.name();
     }
 
+    @Override
+    @Retry(name = "database")
+    public List<OutboxEventModel> findReadyToPublish(LocalDateTime now, int limit) {
+        return dsl.selectFrom(OUTBOX_EVENTS)
+                .where(OUTBOX_EVENTS.STATUS.eq(OutboxStatusEnum.PENDING.name()))
+                .or(OUTBOX_EVENTS.STATUS.eq(OutboxStatusEnum.RETRYING.name())
+                        .and(OUTBOX_EVENTS.NEXT_RETRY_AT.isNull().or(OUTBOX_EVENTS.NEXT_RETRY_AT.le(now))))
+                .orderBy(OUTBOX_EVENTS.CREATED_AT.asc(), OUTBOX_EVENTS.ID.asc())
+                .limit(limit)
+                .fetch(mapper::toDomain);
+    }
+
+    @Override
+    public long countByStatus(OutboxStatusEnum status) {
+        return dsl.fetchCount(OUTBOX_EVENTS, OUTBOX_EVENTS.STATUS.eq(status.name()));
+    }
+
+    @Override
     @Retry(name = "database")
     public List<OutboxEventModel> findByStatus(
             OutboxStatusEnum status,

@@ -7,9 +7,7 @@ import com.write.api.adapters.in.web.shared.response.ResponseHttp;
 import com.write.api.application.dto.urlRedirectRule.CreateUrlRedirectRuleDTO;
 import com.write.api.application.dto.urlRedirectRule.UpdateUrlRedirectRuleDTO;
 import com.write.api.application.dto.urlRedirectRule.UrlRedirectRuleDTO;
-import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.shared.validation.snowflake.IsId;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -23,9 +21,7 @@ import org.springframework.web.bind.annotation.*;
 
 public interface UrlRedirectRuleControllerDocs {
 
-    @Idempotent
     @PostMapping
-    @RateLimiter(name = "create")
     @Operation(
             summary = "Create URL redirect rule",
             description = """
@@ -137,9 +133,7 @@ public interface UrlRedirectRuleControllerDocs {
             String idempotencyKey
     );
 
-    @Idempotent
     @DeleteMapping("/{id}")
-    @RateLimiter(name = "delete")
     @Operation(
             summary = "Delete URL redirect rule",
             description = """
@@ -220,9 +214,7 @@ public interface UrlRedirectRuleControllerDocs {
             String idempotencyKey
     );
 
-    @Idempotent
     @PatchMapping("/{id}")
-    @RateLimiter(name = "update")
     @Operation(
             summary = "Update URL redirect rule",
             description = """

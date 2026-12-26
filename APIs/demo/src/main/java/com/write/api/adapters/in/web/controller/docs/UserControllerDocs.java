@@ -5,9 +5,7 @@ import com.write.api.adapters.in.web.controller.docs.swagger.ResponseValidString
 import com.write.api.adapters.in.web.controller.docs.swagger.ResponseValidationError;
 import com.write.api.adapters.in.web.shared.response.ResponseHttp;
 import com.write.api.application.dto.user.UpdateUserDTO;
-import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -24,9 +22,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 
 public interface UserControllerDocs {
 
-    @Idempotent
     @DeleteMapping
-    @RateLimiter(name = "create")
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
@@ -60,9 +56,7 @@ public interface UserControllerDocs {
             @AuthenticationPrincipal UserPrincipal principal
     );
 
-    @Idempotent
     @PatchMapping
-    @RateLimiter(name = "update")
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",

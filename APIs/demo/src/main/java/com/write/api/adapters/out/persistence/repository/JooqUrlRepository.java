@@ -1,5 +1,6 @@
 package com.write.api.adapters.out.persistence.repository;
 
+import com.write.api.core.domain.exception.ConcurrentUpdateException;
 import com.write.api.adapters.out.persistence.base.JooqRepository;
 import com.write.api.adapters.out.persistence.mapper.UrlRepositoryMapper;
 import com.write.api.application.shared.annotations.UseRepository;
@@ -28,10 +29,11 @@ public class JooqUrlRepository extends JooqRepository implements IUrlRepository 
     @Retry(name = "database")
     public UrlModel save(UrlModel entity) {
         return execute(() -> {
+            long expected = entity.getVersion();
             entity.setUpdatedAt(LocalDateTime.now());
 
             int rows = dsl.update(URLS)
-                    .set(URLS.VERSION, entity.getVersion())
+                    .set(URLS.VERSION, expected + 1)
                     .set(URLS.USER_ID, entity.getUserId())
                     .set(URLS.SHORT_CODE, entity.getShortCode())
                     .set(URLS.DESCRIPTION, entity.getDescription())
@@ -48,9 +50,14 @@ public class JooqUrlRepository extends JooqRepository implements IUrlRepository 
                     .set(URLS.LAST_ACCESS_AT, entity.getLastAccessAt())
                     .set(URLS.UPDATED_AT, entity.getUpdatedAt())
                     .where(URLS.ID.eq(entity.getId()))
+                    .and(URLS.VERSION.eq(expected))
                     .execute();
 
             if (rows == 0) {
+                if (existsById(entity.getId())) {
+                    throw new ConcurrentUpdateException("Url was changed by another request");
+                }
+
                 throw new IllegalStateException("Url not found: " + entity.getId());
             }
 
@@ -58,6 +65,7 @@ public class JooqUrlRepository extends JooqRepository implements IUrlRepository 
                 throw new IllegalStateException("More than one row affected");
             }
 
+            entity.setVersion(expected + 1);
             return entity;
         });
     }
@@ -141,7 +149,7 @@ public class JooqUrlRepository extends JooqRepository implements IUrlRepository 
         return execute(() ->
                 dsl.fetchExists(
                         dsl.selectFrom(URLS)
-                                .where(URLS.SHORT_CODE.equalIgnoreCase(code))
+                                .where(URLS.SHORT_CODE.eq(code))
                 )
         );
     }

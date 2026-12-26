@@ -1,5 +1,7 @@
 package com.write.api.infrastructure.config.security.jwt;
 
+import com.write.api.application.dto.user.UserResponseDTO;
+import java.util.List;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -32,22 +34,27 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class TokenService {
+
+    private static final String TYPE_CLAIM = "type";
+    private static final String ACCESS = "access";
+    private static final String REFRESH = "refresh";
     private final IUserRoleRepository userRoleRepository;
     private final JwtProperties properties;
 
     public AuthTokenResponseDTO createTokens(UserModel user) {
-        String token = this.generateToken(user);
+        List<String> roles = userRoleRepository.findRoleByUserId(user.getId());
+        String token = this.generateToken(user, roles);
         String refreshToken = this.generateRefreshToken(user);
 
         return new AuthTokenResponseDTO(
                 token,
                 refreshToken,
-                user,
-                userRoleRepository.findRoleByUserId(user.getId())
+                UserResponseDTO.from(user, roles),
+                roles
         );
     }
 
-    public String generateToken(UserModel user) {
+    public String generateToken(UserModel user, List<String> roles) {
         JWTClaimsSet jwtClaimsSet = new JWTClaimsSet.Builder()
                 .subject(user.getEmail())
                 .claim("userId", user.getId())
@@ -55,7 +62,8 @@ public class TokenService {
                 .claim("email", user.getEmail())
                 .issueTime(Date.from(Instant.now()))
                 .expirationTime(Date.from(this.genExpirationDate()))
-                .claim("roles", userRoleRepository.findRoleByUserId(user.getId()))
+                .claim("roles", roles)
+                .claim(TYPE_CLAIM, ACCESS)
                 .jwtID(UUID.randomUUID().toString())
                 .build();
 
@@ -79,6 +87,7 @@ public class TokenService {
                 .claim("userId", user.getId())
                 .issueTime(Date.from(Instant.now()))
                 .expirationTime(Date.from(this.genExpirationDateRefreshToken()))
+                .claim(TYPE_CLAIM, REFRESH)
                 .jwtID(UUID.randomUUID().toString())
                 .build();
 
@@ -110,6 +119,10 @@ public class TokenService {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token expirado.");
             }
 
+            if (!ACCESS.equals(claimsSet.getClaim(TYPE_CLAIM))) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token inválido.");
+            }
+
             return claimsSet.getSubject();
         } catch (ParseException | JOSEException e) {
             log.debug("Erro ao parsear ou verificar o token: {}", e.getMessage());
@@ -129,6 +142,10 @@ public class TokenService {
             JWTClaimsSet claimsSet = signedJWT.getJWTClaimsSet();
             if (claimsSet.getExpirationTime().before(new Date())) {
                 return Result.failure(401 ,"Token expirado.");
+            }
+
+            if (!REFRESH.equals(claimsSet.getClaim(TYPE_CLAIM))) {
+                return Result.failure(401, "Token inválido.");
             }
 
             return Result.success(claimsSet.getClaimAsString("userId"));

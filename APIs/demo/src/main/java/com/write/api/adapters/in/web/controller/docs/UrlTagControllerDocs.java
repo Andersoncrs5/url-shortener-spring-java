@@ -7,10 +7,8 @@ import com.write.api.adapters.in.web.shared.response.ResponseHttp;
 import com.write.api.application.dto.urlTag.CreateUrlTagDTO;
 import com.write.api.application.dto.urlTag.UpdateUrlTagDTO;
 import com.write.api.application.dto.urlTag.UrlTagResponseDTO;
-import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.shared.validation.snowflake.IsId;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -84,9 +82,7 @@ public interface UrlTagControllerDocs {
                     content = @Content(schema = @Schema(implementation = ResponseHttp.class))
             )
     })
-    @Idempotent
     @PostMapping
-    @RateLimiter(name = "create")
     ResponseEntity<ResponseHttp<UrlTagResponseDTO>> create(
             @RequestBody @Valid CreateUrlTagDTO dto,
             @Parameter(
@@ -138,9 +134,7 @@ public interface UrlTagControllerDocs {
                     content = @Content(schema = @Schema(implementation = ResponseHttp.class))
             )
     })
-    @Idempotent
     @DeleteMapping("/{id}")
-    @RateLimiter(name = "delete")
     ResponseEntity<ResponseHttp<?>> del(
             @Parameter(
                     description = "Unique URL tag identifier",
@@ -221,9 +215,7 @@ public interface UrlTagControllerDocs {
                     content = @Content(schema = @Schema(implementation = ResponseHttp.class))
             )
     })
-    @Idempotent
     @PatchMapping("/{id}")
-    @RateLimiter(name = "update")
     ResponseEntity<ResponseHttp<UrlTagResponseDTO>> update(
             @Parameter(
                     description = "Unique URL tag identifier",

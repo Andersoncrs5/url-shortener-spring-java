@@ -1,5 +1,7 @@
 package com.write.api.application.service.auth;
 
+import com.write.api.core.domain.service.TokenHasher;
+import com.write.api.application.dto.user.UserResponseDTO;
 import com.write.api.application.dto.auth.AuthTokenResponseDTO;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.user.UserLoginBlockedEvent;
@@ -49,6 +51,7 @@ class LoginUserServiceTest {
     @BeforeEach
     void setup() {
         user = new UserModel();
+        user.setActive(true);
         user.setId(1L);
         user.setName("john");
         user.setEmail("john@test.com");
@@ -60,7 +63,7 @@ class LoginUserServiceTest {
         response = new AuthTokenResponseDTO(
                 "access-token",
                 "refresh-token",
-                user,
+                UserResponseDTO.from(user, List.of()),
                 List.of("USER")
         );
     }
@@ -221,7 +224,7 @@ class LoginUserServiceTest {
         assertThat(user.getAttemptsLoginFailed()).isEqualTo(0);
         assertThat(user.getBlockedAt()).isNull();
         assertThat(user.getLastLoginAt()).isNotNull();
-        assertThat(user.getRefreshToken()).isEqualTo("refresh-token");
+        assertThat(user.getRefreshToken()).isEqualTo(TokenHasher.sha256("refresh-token"));
 
         ArgumentCaptor<CreateOutboxEventCommand> captor =
                 ArgumentCaptor.forClass(CreateOutboxEventCommand.class);

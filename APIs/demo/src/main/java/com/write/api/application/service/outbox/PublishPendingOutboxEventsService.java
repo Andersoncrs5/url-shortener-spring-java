@@ -1,7 +1,6 @@
 package com.write.api.application.service.outbox;
 
 import com.write.api.application.shared.annotations.TrackExecutionTime;
-import com.write.api.core.domain.enums.OutboxStatusEnum;
 import com.write.api.core.domain.model.OutboxEventModel;
 import com.write.api.ports.in.outbox.PublishPendingOutboxEventsUseCase;
 import com.write.api.ports.out.messaging.OutboxEventPublisher;
@@ -11,7 +10,6 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -23,6 +21,8 @@ import java.util.List;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class PublishPendingOutboxEventsService implements PublishPendingOutboxEventsUseCase {
 
+    static int BATCH_SIZE = 100;
+
     IOutboxEventRepository repository;
     OutboxEventPublisher publisher;
 
@@ -30,16 +30,14 @@ public class PublishPendingOutboxEventsService implements PublishPendingOutboxEv
     @ResultTransaction
     @TrackExecutionTime("outbox.publish.pending")
     public void execute() {
-        log.info("Starting publish event in outbox");
-        List<OutboxEventModel> events = repository.findByStatus(OutboxStatusEnum.PENDING,100);
+        List<OutboxEventModel> events = repository.findReadyToPublish(LocalDateTime.now(), BATCH_SIZE);
         List<OutboxEventModel> toSave = new java.util.ArrayList<>();
 
         for (OutboxEventModel event : events) {
             try {
-                SendResult<String, String> published = publisher.publish(event);
+                publisher.publish(event);
 
-                event.setStatus(OutboxStatusEnum.PROCESSED);
-                event.setProcessedAt(LocalDateTime.now());
+                event.markPublished(LocalDateTime.now());
                 toSave.add(event);
 
                 log.info(
@@ -48,9 +46,7 @@ public class PublishPendingOutboxEventsService implements PublishPendingOutboxEv
                 );
 
             } catch (Exception ex) {
-                event.setStatus(OutboxStatusEnum.FAILED);
-                event.setErrorMessage(ex.getMessage());
-                event.setNextRetryAt(LocalDateTime.now().plusMinutes(5));
+                event.registerFailure(ex.getMessage(), LocalDateTime.now());
                 toSave.add(event);
 
                 log.error("Failed to publish outbox event {}, message {}", event.getId(), ex.getMessage(), ex);

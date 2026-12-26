@@ -17,6 +17,7 @@ import java.util.Optional;
 
 import static com.write.api.generated.jooq.Tables.ROLES;
 import static com.write.api.generated.jooq.Tables.USER_ROLES;
+import static com.write.api.generated.jooq.Tables.USERS;
 
 @UseRepository
 @RequiredArgsConstructor
@@ -117,5 +118,16 @@ public class JooqUserRoleRepository extends JooqRepository implements IUserRoleR
                         .where(USER_ROLES.USER_ID.eq(userId))
                         .and(USER_ROLES.ROLE_ID.eq(roleId))
         );
+    }
+
+    @Override
+    @Retry(name = "database")
+    public List<Long> findUserIdsWithoutRole(int limit) {
+        return execute(() -> dsl.select(USERS.ID)
+                .from(USERS)
+                .whereNotExists(dsl.selectOne().from(USER_ROLES).where(USER_ROLES.USER_ID.eq(USERS.ID)))
+                .orderBy(USERS.ID)
+                .limit(limit)
+                .fetch(USERS.ID));
     }
 }

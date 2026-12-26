@@ -1,5 +1,9 @@
 package com.write.api.adapters.in.web.controller.provider;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.idempotent.Idempotent;
+import com.write.api.adapters.in.web.shared.annotations.security.RequireMember;
 import com.write.api.adapters.in.web.controller.docs.UrlControllerDocs;
 import com.write.api.adapters.in.web.mapper.UrlMapper;
 import com.write.api.adapters.in.web.shared.annotations.RestApiController;
@@ -30,6 +34,8 @@ public class UrlController implements UrlControllerDocs {
     CreateUrlFromApiKeyUseCase createUrlFromApiKey;
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "create-internal")
     public ResponseEntity<ResponseHttp<UrlResponseDTO>> createInternal(
             CreateUrlDTO dto,
             String idempotencyKey,
@@ -41,6 +47,9 @@ public class UrlController implements UrlControllerDocs {
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "create")
+    @RequireMember
     public ResponseEntity<ResponseHttp<UrlResponseDTO>> create(
             CreateUrlDTO dto,
             String idempotencyKey,
@@ -69,6 +78,9 @@ public class UrlController implements UrlControllerDocs {
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "delete")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.url(#id)")
     public ResponseEntity<ResponseHttp<?>> delete(
             Long id,
             String idempotencyKey
@@ -91,6 +103,9 @@ public class UrlController implements UrlControllerDocs {
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "delete")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.url(#id)")
     public ResponseEntity<ResponseHttp<?>> deleteForce(
             Long id,
             String idempotencyKey
@@ -113,6 +128,9 @@ public class UrlController implements UrlControllerDocs {
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "update")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.url(#id)")
     public ResponseEntity<ResponseHttp<?>> update(
             Long id,
             UpdateUrlDTO dto,

@@ -7,10 +7,8 @@ import com.write.api.adapters.in.web.shared.response.ResponseHttp;
 import com.write.api.application.dto.urlTagLink.CreateUrlTagLinkDTO;
 import com.write.api.application.dto.urlTagLink.UpdateUrlTagLinkDTO;
 import com.write.api.application.dto.urlTagLink.UrlTagLinkDTO;
-import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.shared.validation.snowflake.IsId;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -24,9 +22,7 @@ import org.springframework.web.bind.annotation.*;
 
 public interface UrlTagLinkControllerDocs {
 
-    @Idempotent
     @PostMapping
-    @RateLimiter(name = "create")
     @Operation(
             summary = "Link tag to URL",
             description = """
@@ -121,9 +117,7 @@ public interface UrlTagLinkControllerDocs {
             @AuthenticationPrincipal UserPrincipal principal
     );
 
-    @Idempotent
     @DeleteMapping("/{id}")
-    @RateLimiter(name = "delete")
     @Operation(
             summary = "Delete URL tag link",
             description = """
@@ -192,9 +186,7 @@ public interface UrlTagLinkControllerDocs {
             String idempotencyKey
     );
 
-    @Idempotent
     @PatchMapping("/{id}")
-    @RateLimiter(name = "update")
     @Operation(
             summary = "Update URL tag link",
             description = """

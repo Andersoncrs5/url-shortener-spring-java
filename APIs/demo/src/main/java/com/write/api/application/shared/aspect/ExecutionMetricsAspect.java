@@ -1,5 +1,6 @@
 package com.write.api.application.shared.aspect;
 
+import com.write.api.application.shared.Result;
 import com.write.api.application.shared.annotations.TrackExecutionTime;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.LongTaskTimer;
@@ -62,6 +63,12 @@ public class ExecutionMetricsAspect {
         try {
             Object result = joinPoint.proceed();
 
+            // Result de falha não é exceção, mas também não é sucesso.
+            if (result instanceof Result<?> r && r.isFailure()) {
+                outcome = "rejected";
+                return result;
+            }
+
             Counter.builder(metricBase + ".success")
                     .description("Successful executions")
                     .tags("class", className, "method", methodName)
@@ -84,7 +91,6 @@ public class ExecutionMetricsAspect {
             Timer timer = Timer.builder(metricBase + ".duration")
                     .description(descriptionOrDefault(trackExecutionTime))
                     .publishPercentileHistogram()
-                    .publishPercentiles(0.5, 0.95, 0.99)
                     .serviceLevelObjectives(SLOS)
                     .tags(
                             "class", className,

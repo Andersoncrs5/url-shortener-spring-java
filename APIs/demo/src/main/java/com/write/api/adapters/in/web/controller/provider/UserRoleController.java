@@ -1,5 +1,8 @@
 package com.write.api.adapters.in.web.controller.provider;
 
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.idempotent.Idempotent;
+import com.write.api.adapters.in.web.shared.annotations.security.RequireAdmin;
 import com.write.api.adapters.in.web.controller.docs.UserRoleControllerDocs;
 import com.write.api.adapters.in.web.mapper.UserRoleMapper;
 import com.write.api.adapters.in.web.shared.annotations.RestApiController;
@@ -28,6 +31,9 @@ public class UserRoleController implements UserRoleControllerDocs {
     DeleteUserRoleUseCase deleteUserRole;
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "create")
+    @RequireAdmin
     public ResponseEntity<ResponseHttp<?>> create(
             CreateUserRoleDTO dto,
             String idempotencyKey,
@@ -52,6 +58,9 @@ public class UserRoleController implements UserRoleControllerDocs {
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "delete")
+    @RequireAdmin
     public ResponseEntity<ResponseHttp<?>> delete(
             Long id,
             String idempotencyKey,

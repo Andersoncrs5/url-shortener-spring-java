@@ -1,14 +1,7 @@
 management:
-  tracing:
-    enabled: true
-    sampling:
-      probability: 0.1
-    propagation:
-      type: [w3c, b3]
-  otlp:
-    tracing:
-      endpoint: http://alloy:4318/v1/traces
   metrics:
+    tags:
+      application: ${spring.application.name}
     distribution:
       percentiles-histogram:
         http.server.requests: true
@@ -23,14 +16,13 @@ management:
     web:
       exposure:
         include: health,info,prometheus
+  endpoint:
     health:
       show-details: when_authorized
+      probes:
+        enabled: true
 
 logging:
-  file:
-    name: /var/log/spring/app.log
-  pattern:
-    level: "%5p [demo,%X{traceId:-},%X{spanId:-}]"
   level:
     com.write.api: INFO
     org.springframework.web: INFO
@@ -123,21 +115,21 @@ spring:
   swagger-ui:
     customCssUrl: /swagger-ui/custom.css
   application:
-    name: demo-spring-app
+    name: write-api
   super-adm:
-    name: superadm
-    email: superadm@gmail.com
-    password: "12345678"
+    name: ${SUPER_ADMIN_NAME:superadm}
+    email: ${SUPER_ADMIN_EMAIL:superadm@gmail.com}
+    password: ${SUPER_ADMIN_PASSWORD}
   security:
     exp:
-      token: 24
-      refresh: 444444
+      token: ${JWT_EXPIRATION_HOURS:24}
+      refresh: ${JWT_REFRESH_EXPIRATION_HOURS:168}
     jwt:
-      secret: 5438y43v734vb7t40yt7y7rft47r7tv43htf3ht40f7t430ft0ft3t4fh94t3r3653667586578784658467867846786667v
+      secret: ${JWT_SECRET}
   datasource:
     url: jdbc:mysql://tidb-server:4000/url_shortener?cachePrepStmts=true&prepStmtCacheSize=500&prepStmtCacheSqlLimit=4096&useServerPrepStmts=true&rewriteBatchedStatements=true
-    username: root
-    password:
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       pool-name: UrlShortenerPool
@@ -181,6 +173,7 @@ app:
         - "GET"
         - "POST"
         - "PUT"
+        - "PATCH"
         - "DELETE"
         - "OPTIONS"
       allowed-headers:

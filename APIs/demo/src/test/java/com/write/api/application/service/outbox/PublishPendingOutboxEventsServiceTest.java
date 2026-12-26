@@ -54,7 +54,7 @@ class PublishPendingOutboxEventsServiceTest extends BaseServiceTest {
 
     @Test
     void shouldPublishPendingEventsSuccessfully() {
-        when(repository.findByStatus(OutboxStatusEnum.PENDING, 100))
+        when(repository.findReadyToPublish(any(), eq(100)))
                 .thenReturn(List.of(event1, event2));
 
         when(publisher.publish(any(OutboxEventModel.class)))
@@ -65,7 +65,7 @@ class PublishPendingOutboxEventsServiceTest extends BaseServiceTest {
         ArgumentCaptor<List<OutboxEventModel>> captor =
                 ArgumentCaptor.forClass(List.class);
 
-        verify(repository).findByStatus(OutboxStatusEnum.PENDING, 100);
+        verify(repository).findReadyToPublish(any(), eq(100));
         verify(publisher, times(2)).publish(any(OutboxEventModel.class));
         verify(repository).saveAll(captor.capture());
 
@@ -79,15 +79,15 @@ class PublishPendingOutboxEventsServiceTest extends BaseServiceTest {
         assertThat(saved.get(1).getProcessedAt()).isNotNull();
 
         InOrder order = inOrder(repository, publisher);
-        order.verify(repository).findByStatus(OutboxStatusEnum.PENDING, 100);
+        order.verify(repository).findReadyToPublish(any(), eq(100));
         order.verify(publisher).publish(event1);
         order.verify(publisher).publish(event2);
         order.verify(repository).saveAll(anyList());
     }
 
     @Test
-    void shouldMarkEventAsFailedWhenPublishThrows() {
-        when(repository.findByStatus(OutboxStatusEnum.PENDING, 100))
+    void shouldScheduleRetryWhenPublishThrows() {
+        when(repository.findReadyToPublish(any(), eq(100)))
                 .thenReturn(List.of(event1));
 
         when(publisher.publish(event1))
@@ -98,7 +98,7 @@ class PublishPendingOutboxEventsServiceTest extends BaseServiceTest {
         ArgumentCaptor<List<OutboxEventModel>> captor =
                 ArgumentCaptor.forClass(List.class);
 
-        verify(repository).findByStatus(OutboxStatusEnum.PENDING, 100);
+        verify(repository).findReadyToPublish(any(), eq(100));
         verify(publisher).publish(event1);
         verify(repository).saveAll(captor.capture());
 
@@ -106,7 +106,7 @@ class PublishPendingOutboxEventsServiceTest extends BaseServiceTest {
         assertThat(saved).hasSize(1);
 
         OutboxEventModel failed = saved.get(0);
-        assertThat(failed.getStatus()).isEqualTo(OutboxStatusEnum.FAILED);
+        assertThat(failed.getStatus()).isEqualTo(OutboxStatusEnum.RETRYING);
         assertThat(failed.getErrorMessage()).isEqualTo("Kafka unavailable");
         assertThat(failed.getNextRetryAt()).isNotNull();
         assertThat(failed.getProcessedAt()).isNull();
@@ -114,12 +114,12 @@ class PublishPendingOutboxEventsServiceTest extends BaseServiceTest {
 
     @Test
     void shouldNotCallSaveAllWhenNoPendingEvents() {
-        when(repository.findByStatus(OutboxStatusEnum.PENDING, 100))
+        when(repository.findReadyToPublish(any(), eq(100)))
                 .thenReturn(List.of());
 
         service.execute();
 
-        verify(repository).findByStatus(OutboxStatusEnum.PENDING, 100);
+        verify(repository).findReadyToPublish(any(), eq(100));
         verifyNoInteractions(publisher);
         verify(repository, never()).saveAll(anyList());
     }

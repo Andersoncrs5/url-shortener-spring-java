@@ -1,5 +1,6 @@
 package com.write.api.application.service.auth;
 
+import com.write.api.core.domain.service.TokenHasher;
 import com.write.api.application.dto.auth.AuthTokenResponseDTO;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.user.UserLoginBlockedEvent;
@@ -38,7 +39,8 @@ public class LoginUserService implements LoginUserUseCase {
     CreateOutboxEventUseCase outbox;
 
     @Override
-    @ResultTransaction
+    // A falha de senha precisa ser gravada: sem isso o contador voltava a zero e ninguém era bloqueado.
+    @ResultTransaction(rollbackOnFailure = false)
     @TrackExecutionTime("auth.login")
     public Result<AuthTokenResponseDTO> login(LoginUserDTO dto) {
         UserModel user = repository.findByEmailIgnoreCase(dto.email()).orElse(null);
@@ -47,19 +49,21 @@ public class LoginUserService implements LoginUserUseCase {
             return Result.failure(401, "Access denied");
         }
 
-        if (user.getBlockedAt() != null && user.getBlockedAt().isAfter(LocalDateTime.now())) {
+        if (user.isBlocked(LocalDateTime.now())) {
             return Result.failure(423, "User blocked");
+        }
+
+        if (!user.isActive()) {
+            return Result.failure(401, "Access denied");
         }
 
         boolean matches = passwordEncoder.matches(dto.password(), user.getPasswordHash());
 
         if (!matches) {
 
-            user.sumAttemptLogin();
+            user.registerFailedLogin(LocalDateTime.now());
 
-            if (user.getAttemptsLoginFailed() >= 3) {
-
-                user.setBlockedAt(LocalDateTime.now().plusHours(4));
+            if (user.isBlocked(LocalDateTime.now())) {
 
                 var outboxResult = outbox.execute(
                         new CreateOutboxEventCommand(
@@ -114,13 +118,11 @@ public class LoginUserService implements LoginUserUseCase {
             return Result.failure(401, "Access denied");
         }
 
-        user.setAttemptsLoginFailed(0);
-        user.setBlockedAt(null);
-        user.setLastLoginAt(LocalDateTime.now());
+        user.registerSuccessfulLogin(LocalDateTime.now());
 
         AuthTokenResponseDTO tokens = service.createTokens(user);
 
-        user.setRefreshToken(tokens.refreshToken());
+        user.setRefreshToken(TokenHasher.sha256(tokens.refreshToken()));
         repository.save(user);
 
         var outboxResult = outbox.execute(

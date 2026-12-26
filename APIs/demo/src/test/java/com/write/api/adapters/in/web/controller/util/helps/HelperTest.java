@@ -58,7 +58,7 @@ public class HelperTest {
                 "sei la 123" + key,
                 LocalDateTime.now().plusDays(23),
                 true,
-                user.tokens().user().getId()
+                user.tokens().user().id()
         );
 
         MvcResult result = mockMvc.perform(post(URL)
@@ -134,7 +134,7 @@ public class HelperTest {
         assert adminRole != null;
 
         CreateUserRoleDTO dto = new CreateUserRoleDTO(
-                user.tokens().user().getId(),
+                user.tokens().user().id(),
                 adminRole.getId()
         );
 
@@ -159,7 +159,7 @@ public class HelperTest {
         assertThat(response.traceId()).isNotNull().isEqualTo(key);
 
         assertThat(response.data()).isNotNull();
-        assertThat(response.data().userId()).isNotNull().isEqualTo(user.tokens().user().getId());
+        assertThat(response.data().userId()).isNotNull().isEqualTo(user.tokens().user().id());
         assertThat(response.data().roleId()).isNotNull().isEqualTo(adminRole.getId());
 
         return response.data();
@@ -192,7 +192,7 @@ public class HelperTest {
         assertThat(response.message()).isNotBlank();
         assertThat(response.data().token()).isNotBlank();
         assertThat(response.data().refreshToken()).isNotBlank();
-        assertThat(response.data().user().getEmail()).isNotBlank().isEqualTo(dto.email());
+        assertThat(response.data().user().email()).isNotBlank().isEqualTo(dto.email());
 
         return response.data();
     }
@@ -226,8 +226,8 @@ public class HelperTest {
             assertThat(response.message()).isNotBlank();
             assertThat(response.data().token()).isNotBlank();
             assertThat(response.data().refreshToken()).isNotBlank();
-            assertThat(response.data().user().getName()).isNotBlank().isEqualTo(dto.name());
-            assertThat(response.data().user().getEmail()).isNotBlank().isEqualTo(dto.email());
+            assertThat(response.data().user().name()).isNotBlank().isEqualTo(dto.name());
+            assertThat(response.data().user().email()).isNotBlank().isEqualTo(dto.email());
 
             return new UserTest(
                     dto,

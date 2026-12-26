@@ -44,7 +44,7 @@ public class UserRoleControllerTest extends BaseControllerTest {
         UserTest user = this.helper.createNewUser();
 
         CreateUserRoleDTO dto = new CreateUserRoleDTO(
-                user.tokens().user().getId(),
+                user.tokens().user().id(),
                 idGen.nextId()
         );
 

@@ -1,5 +1,9 @@
 package com.write.api.application.service.auth;
 
+import com.write.api.ports.in.userRole.AssignDefaultRoleUseCase;
+import java.util.List;
+import com.write.api.core.domain.service.TokenHasher;
+import com.write.api.application.dto.user.UserResponseDTO;
 import com.write.api.application.dto.auth.AuthTokenResponseDTO;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.user.UserCreatedEvent;
@@ -34,6 +38,7 @@ class RegisterUserServiceTest {
     @Mock private CreateOutboxEventUseCase outbox;
     @Mock private IUserRepository repository;
     @Mock private CreateUserUseCase createUser;
+    @Mock private AssignDefaultRoleUseCase assignDefaultRole;
     @Mock private RegisterUserMapper registerUserMapper;
     @Mock private TokenService tokenService;
 
@@ -46,6 +51,8 @@ class RegisterUserServiceTest {
 
     @BeforeEach
     void setup() {
+        lenient().when(assignDefaultRole.execute(any())).thenReturn(Result.success());
+
         dto = new CreateUserDTO(
                 "John Doe",
                 "john@test.com",
@@ -53,6 +60,7 @@ class RegisterUserServiceTest {
         );
 
         user = new UserModel();
+        user.setActive(true);
         user.setId(1L);
         user.setName("John Doe");
         user.setEmail("john@test.com");
@@ -60,7 +68,7 @@ class RegisterUserServiceTest {
         response = new AuthTokenResponseDTO(
                 "access-token",
                 "refresh-token",
-                user,
+                UserResponseDTO.from(user, List.of()),
                 Collections.emptyList()
         );
     }
@@ -123,7 +131,7 @@ class RegisterUserServiceTest {
 
         ArgumentCaptor<UserModel> userCaptor = ArgumentCaptor.forClass(UserModel.class);
         verify(repository).save(userCaptor.capture());
-        assertThat(userCaptor.getValue().getRefreshToken()).isEqualTo("refresh-token");
+        assertThat(userCaptor.getValue().getRefreshToken()).isEqualTo(TokenHasher.sha256("refresh-token"));
 
         ArgumentCaptor<CreateOutboxEventCommand> commandCaptor =
                 ArgumentCaptor.forClass(CreateOutboxEventCommand.class);

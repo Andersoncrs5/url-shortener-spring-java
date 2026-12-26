@@ -1,5 +1,8 @@
 package com.write.api.adapters.in.web.controller.provider;
 
+import com.write.api.application.dto.auth.RefreshTokenDTO;
+import org.springframework.security.access.prepost.PreAuthorize;
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import com.write.api.adapters.in.web.controller.docs.AuthControllerDocs;
 import com.write.api.adapters.in.web.shared.annotations.RestApiController;
 import com.write.api.adapters.in.web.shared.response.ResponseHttp;
@@ -28,8 +31,9 @@ public class AuthController implements AuthControllerDocs {
     RegisterUserUseCase registerUserUseCase;
     LogoutAuthUseCase logoutAuthService;
     RefreshTokenUseCase refreshTokenUseCase;
-
     @Idempotent
+    @RateLimiter(name = "logout")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ResponseHttp<?>> logout(
             String idempotencyKey,
             UserPrincipal principal
@@ -48,6 +52,7 @@ public class AuthController implements AuthControllerDocs {
     }
 
     @Override
+    @RateLimiter(name = "login")
     public ResponseEntity<ResponseHttp<AuthTokenResponseDTO>> login(
             LoginUserDTO dto,
             String idempotencyKey
@@ -66,6 +71,7 @@ public class AuthController implements AuthControllerDocs {
     }
 
     @Override
+    @RateLimiter(name = "create")
     public ResponseEntity<ResponseHttp<AuthTokenResponseDTO>> register(
             CreateUserDTO dto,
             String idempotencyKey
@@ -83,11 +89,12 @@ public class AuthController implements AuthControllerDocs {
     }
 
     @Override
+    @RateLimiter(name = "refresh-token")
     public ResponseEntity<ResponseHttp<?>> refreshToken(
-            String refreshToken,
+            RefreshTokenDTO dto,
             String idempotencyKey
     ) {
-        Result<AuthTokenResponseDTO> result = this.refreshTokenUseCase.execute(refreshToken);
+        Result<AuthTokenResponseDTO> result = this.refreshTokenUseCase.execute(dto.refreshToken());
 
         if (result.isFailure()) {
             return ResponseEntity

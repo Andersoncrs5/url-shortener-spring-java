@@ -1,5 +1,6 @@
 package com.write.api.application.service.url;
 
+import com.write.api.core.domain.exception.ConcurrentUpdateException;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.url.UrlUpdatedEvent;
 import com.write.api.application.dto.url.UpdateUrlDTO;
@@ -112,6 +113,8 @@ public class UpdateUrlService implements UpdateUrlUseCase {
                     "Database integrity error: " + message,
                     400
             );
+        } catch (ConcurrentUpdateException e) {
+            throw e;
         } catch (Exception e) {
             throw new InternalServerErrorException(e.getMessage());
         }

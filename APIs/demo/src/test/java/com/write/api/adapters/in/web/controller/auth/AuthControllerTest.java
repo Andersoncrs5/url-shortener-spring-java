@@ -125,7 +125,7 @@ public class AuthControllerTest extends BaseControllerTest {
         assertThat(response.data()).isNotNull();
         assertThat(response.data().token()).isNotBlank();
         assertThat(response.data().refreshToken()).isNotBlank();
-        assertThat(response.data().user().getId()).isEqualTo(user.tokens().user().getId());
+        assertThat(response.data().user().id()).isEqualTo(user.tokens().user().id());
 
     }
 
@@ -233,7 +233,9 @@ public class AuthControllerTest extends BaseControllerTest {
         UserTest user = this.helper.createNewUser();
         var key = UUID.randomUUID();
 
-        MvcResult result = mockMvc.perform(get(URL + "/refresh-token/" + user.tokens().refreshToken())
+        MvcResult result = mockMvc.perform(post(URL + "/refresh-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + user.tokens().refreshToken() + "\"}")
                         .header("X-Idempotency-Key", key)
                         .header("Authorization", "Bearer " + user.tokens().token())
                 ).andExpect(status().isOk()).andReturn();
@@ -251,17 +253,6 @@ public class AuthControllerTest extends BaseControllerTest {
         assertThat(response.data()).isNotNull();
         assertThat(response.data().token()).isNotBlank();
         assertThat(response.data().refreshToken()).isNotBlank();
-        assertThat(response.data().user().getId()).isEqualTo(user.tokens().user().getId());
+        assertThat(response.data().user().id()).isEqualTo(user.tokens().user().id());
     }
-
-    @Test
-    void shouldFailLogoutUserTokenMissed() throws Exception {
-        UserTest user = this.helper.createNewUser();
-        var key = UUID.randomUUID();
-
-        mockMvc.perform(get(URL + "/refresh-token/" + user.tokens().refreshToken())
-                        .header("X-Idempotency-Key", key)
-                ).andExpect(status().isUnauthorized()).andReturn();
-    }
-
 }

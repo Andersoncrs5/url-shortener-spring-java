@@ -1,5 +1,8 @@
 package com.write.api.adapters.in.web.controller.provider;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.adapters.in.web.controller.docs.UrlAccessRuleControllerDocs;
 import com.write.api.adapters.in.web.mapper.UrlAccessRuleMapper;
 import com.write.api.adapters.in.web.shared.annotations.RestApiController;
@@ -27,6 +30,9 @@ public class UrlAccessRuleController implements UrlAccessRuleControllerDocs {
     UrlAccessRuleMapper mapper;
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "create")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.url(#dto.urlId())")
     public ResponseEntity<ResponseHttp<?>> create(
             CreateUrlAccessRuleDTO dto,
             String idempotencyKey,
@@ -51,6 +57,9 @@ public class UrlAccessRuleController implements UrlAccessRuleControllerDocs {
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "update")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.accessRule(#id)")
     public ResponseEntity<ResponseHttp<?>> update(
             Long id,
             UpdateUrlAccessRuleDTO dto,
@@ -76,6 +85,9 @@ public class UrlAccessRuleController implements UrlAccessRuleControllerDocs {
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "delete")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.accessRule(#id)")
     public ResponseEntity<ResponseHttp<?>> delete(
             Long id,
             String idempotencyKey,

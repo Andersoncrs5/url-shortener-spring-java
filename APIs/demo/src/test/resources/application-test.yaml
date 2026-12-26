@@ -32,9 +32,9 @@ spring:
   security:
     exp:
       token: 24
-      refresh: 444444
+      refresh: 168
     jwt:
-      secret: 5438y43v734vb7t40yt7y7rft47r7tv43htf3ht40f7t430ft0ft3t4fh94t3r3653667586578784658467867846786667v
+      secret: test-only-secret-test-only-secret-test-only-secret-test-only-secret
 
   flyway:
     enabled: true
@@ -69,6 +69,7 @@ app:
         - "GET"
         - "POST"
         - "PUT"
+        - "PATCH"
         - "DELETE"
         - "OPTIONS"
       allowed-headers:

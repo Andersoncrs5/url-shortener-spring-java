@@ -1,5 +1,7 @@
 package com.write.api.application.service.auth;
 
+import java.time.LocalDateTime;
+import com.write.api.core.domain.service.TokenHasher;
 import com.write.api.application.dto.auth.AuthTokenResponseDTO;
 import com.write.api.application.shared.Result;
 import com.write.api.application.shared.annotations.TrackExecutionTime;
@@ -30,17 +32,21 @@ public class RefreshTokenService implements RefreshTokenUseCase {
         Result<String> validated = this.service.validateTokenV2(refreshToken);
         if (validated.isFailure()) return Result.failure(validated.getStatusCode(), validated.getMessage());
 
-        UserModel user = this.repository.findByRefreshToken(refreshToken).orElse(null);
+        UserModel user = this.repository.findByRefreshToken(TokenHasher.sha256(refreshToken)).orElse(null);
 
-        if (user == null) return Result.failure(404, "User not found");
+        if (user == null) return Result.failure(401, "Token inválido.");
 
         if (!validated.getValue().equals(user.getId().toString())) {
             return Result.failure(401, "Token mismatch");
         }
 
+        if (!user.isActive() || user.isBlocked(LocalDateTime.now())) {
+            return Result.failure(401, "Access denied");
+        }
+
         AuthTokenResponseDTO tokens = this.service.createTokens(user);
 
-        user.setRefreshToken(tokens.refreshToken());
+        user.setRefreshToken(TokenHasher.sha256(tokens.refreshToken()));
         repository.save(user);
 
         log.info("User {} make refresh token", user.getEmail());

@@ -39,7 +39,8 @@ public class PublishFailedOutboxEventsService implements PublishFailedOutboxEven
 
         for (OutboxEventModel event : events) {
 
-            outbox.execute(
+            // Aviso que falhou não gera outro aviso.
+            if (event.getAggregateType() != AggregateTypeEnum.ADMINS) outbox.execute(
                     new CreateOutboxEventCommand(
                             AggregateTypeEnum.ADMINS,
                             event.getId(),

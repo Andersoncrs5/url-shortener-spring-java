@@ -1,5 +1,6 @@
 package com.write.api.infrastructure.config.security.config;
 
+import org.springframework.security.authentication.DisabledException;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.core.domain.model.UserModel;
 import com.write.api.ports.out.repository.IUserRepository;
@@ -24,6 +25,10 @@ public class CustomUserDetailsService implements UserDetailsService {
     public @NonNull UserDetails loadUserByUsername(@NonNull String email) throws UsernameNotFoundException {
         UserModel user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+
+        if (!user.isActive()) {
+            throw new DisabledException("User disabled");
+        }
 
         var roles = userRoleRepository.findRoleByUserId(user.getId());
 

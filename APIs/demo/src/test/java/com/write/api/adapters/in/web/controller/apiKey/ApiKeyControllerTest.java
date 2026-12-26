@@ -33,23 +33,6 @@ public class ApiKeyControllerTest extends BaseControllerTest {
     }
 
     @Test
-    void shouldSuccessTheTestApiKey() throws Exception {
-        UserTest user = this.helper.createNewUser();
-
-        AuthTokenResponseDTO superAdm = this.helper.loginSuperAdm();
-
-        String key = this.helper.createApiKey(superAdm, user);
-
-        MvcResult result = mockMvc.perform(get(URL + "/test")
-                .header("Authorization", "Bearer " + superAdm.token())
-                .header("X-API-KEY", key)
-        ).andExpect(status().isOk()).andReturn();
-
-        String registerJson = result.getResponse().getContentAsString();
-        assertThat(registerJson).isEqualTo(key);
-    }
-
-    @Test
     void shouldFailTheCreateNewKeyBecauseIdempotencyMissed() throws Exception {
         UserTest user = this.helper.createNewUser();
         AuthTokenResponseDTO superAdm = this.helper.loginSuperAdm();
@@ -58,7 +41,7 @@ public class ApiKeyControllerTest extends BaseControllerTest {
                 "sei la 123" + UUID.randomUUID(),
                 LocalDateTime.now().plusDays(23),
                 true,
-                user.tokens().user().getId()
+                user.tokens().user().id()
         );
 
         mockMvc.perform(post(URL)

@@ -1,5 +1,8 @@
 package com.write.api.adapters.in.web.controller.provider;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.adapters.in.web.controller.docs.UserControllerDocs;
 import com.write.api.adapters.in.web.shared.annotations.RestApiController;
 import com.write.api.adapters.in.web.shared.response.ResponseHttp;
@@ -25,6 +28,9 @@ public class UserController implements UserControllerDocs {
     UserUpdateMapper mapper;
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "create")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ResponseHttp<?>> delete(
             String idempotencyKey,
             UserPrincipal principal
@@ -42,6 +48,9 @@ public class UserController implements UserControllerDocs {
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "update")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ResponseHttp<?>> update(
             String idempotencyKey,
             UserPrincipal principal,

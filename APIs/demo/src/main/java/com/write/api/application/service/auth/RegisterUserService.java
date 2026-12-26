@@ -1,5 +1,7 @@
 package com.write.api.application.service.auth;
 
+import com.write.api.ports.in.userRole.AssignDefaultRoleUseCase;
+import com.write.api.core.domain.service.TokenHasher;
 import com.write.api.application.dto.auth.AuthTokenResponseDTO;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.user.UserCreatedEvent;
@@ -30,6 +32,7 @@ import org.springframework.validation.annotation.Validated;
 public class RegisterUserService implements RegisterUserUseCase {
 
     CreateUserUseCase createUser;
+    AssignDefaultRoleUseCase assignDefaultRole;
     RegisterUserMapper registerUserMapper;
     IUserRepository repository;
     TokenService service;
@@ -45,9 +48,12 @@ public class RegisterUserService implements RegisterUserUseCase {
 
         user = result.getValue();
 
+        Result<Void> role = assignDefaultRole.execute(user.getId());
+        if (role.isFailure()) return Result.failure(role.getErrors(), role.getStatusCode());
+
         AuthTokenResponseDTO tokens = this.service.createTokens(user);
 
-        user.setRefreshToken(tokens.refreshToken());
+        user.setRefreshToken(TokenHasher.sha256(tokens.refreshToken()));
         UserModel saved = repository.save(user);
 
         var outboxResult = outbox.execute(

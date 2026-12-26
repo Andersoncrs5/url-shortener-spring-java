@@ -1,5 +1,8 @@
 package com.write.api.adapters.in.web.controller.provider;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.adapters.in.web.controller.docs.UrlTagControllerDocs;
 import com.write.api.adapters.in.web.mapper.UrlTagMapper;
 import com.write.api.adapters.in.web.shared.annotations.RestApiController;
@@ -29,6 +32,9 @@ public class UrlTagController implements UrlTagControllerDocs {
     UrlTagMapper mapper;
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "create")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.tag(#dto.parentId())")
     public ResponseEntity<ResponseHttp<UrlTagResponseDTO>> create(
             CreateUrlTagDTO dto,
             String idempotencyKey,
@@ -53,6 +59,9 @@ public class UrlTagController implements UrlTagControllerDocs {
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "delete")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.tag(#id)")
     public ResponseEntity<ResponseHttp<?>> del(
             Long id,
             String idempotencyKey
@@ -76,6 +85,9 @@ public class UrlTagController implements UrlTagControllerDocs {
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "update")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.tag(#id) and @access.tag(#dto.parentId())")
     public ResponseEntity<ResponseHttp<UrlTagResponseDTO>> update(
             Long id,
             UpdateUrlTagDTO dto,

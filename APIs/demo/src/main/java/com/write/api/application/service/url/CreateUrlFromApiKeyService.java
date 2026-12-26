@@ -59,7 +59,7 @@ public class CreateUrlFromApiKeyService implements CreateUrlFromApiKeyUseCase {
             return Result.failure(409, "Api key is disabled");
         }
 
-        if (apiKey.getExpiresAt().isBefore(LocalDateTime.now())) {
+        if (apiKey.getExpiresAt() != null && apiKey.getExpiresAt().isBefore(LocalDateTime.now())) {
             return Result.failure(409, "Api key is expired");
         }
 

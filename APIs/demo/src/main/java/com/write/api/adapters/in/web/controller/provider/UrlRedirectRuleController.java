@@ -1,5 +1,8 @@
 package com.write.api.adapters.in.web.controller.provider;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.adapters.in.web.controller.docs.UrlRedirectRuleControllerDocs;
 import com.write.api.adapters.in.web.mapper.UrlRedirectRuleMapper;
 import com.write.api.adapters.in.web.shared.annotations.RestApiController;
@@ -28,6 +31,9 @@ public class UrlRedirectRuleController implements UrlRedirectRuleControllerDocs 
     UrlRedirectRuleMapper mapper;
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "update")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.redirectRule(#id)")
     public ResponseEntity<ResponseHttp<UrlRedirectRuleDTO>> update(
             Long id,
             UpdateUrlRedirectRuleDTO dto,
@@ -52,6 +58,9 @@ public class UrlRedirectRuleController implements UrlRedirectRuleControllerDocs 
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "delete")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.redirectRule(#id)")
     public ResponseEntity<ResponseHttp<?>> delete(
             Long id,
             String idempotencyKey
@@ -74,6 +83,9 @@ public class UrlRedirectRuleController implements UrlRedirectRuleControllerDocs 
     }
 
     @Override
+    @Idempotent
+    @RateLimiter(name = "create")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPER_ADMIN') and @access.url(#dto.urlId())")
     public ResponseEntity<ResponseHttp<UrlRedirectRuleDTO>> create(
             CreateUrlRedirectRuleDTO dto,
             String idempotencyKey

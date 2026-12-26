@@ -1,5 +1,6 @@
 package com.write.api.adapters.out.persistence.repository;
 
+import com.write.api.core.domain.exception.ConcurrentUpdateException;
 import com.write.api.adapters.out.persistence.base.JooqRepository;
 import com.write.api.adapters.out.persistence.mapper.UserRepositoryMapper;
 import com.write.api.application.shared.annotations.UseRepository;
@@ -29,11 +30,17 @@ public class JooqUserRepository extends JooqRepository implements IUserRepositor
         return execute(() -> {
             user.setUpdatedAt(LocalDateTime.now());
 
+            long expected = user.getVersion();
             UsersRecord record = mapper.toRecord(user);
+            record.setVersion(expected + 1);
 
-            int rows = dsl.executeUpdate(record);
+            int rows = dsl.executeUpdate(record, USERS.ID.eq(user.getId()).and(USERS.VERSION.eq(expected)));
 
             if (rows == 0) {
+                if (existsById(user.getId())) {
+                    throw new ConcurrentUpdateException("User was changed by another request");
+                }
+
                 throw new IllegalStateException(
                         "User not found: " + user.getId()
                 );
@@ -45,6 +52,7 @@ public class JooqUserRepository extends JooqRepository implements IUserRepositor
                 );
             }
 
+            user.setVersion(expected + 1);
             return user;
         });
     }
@@ -127,7 +135,7 @@ public class JooqUserRepository extends JooqRepository implements IUserRepositor
     public Optional<UserModel> findByRefreshToken(String refreshToken) {
         return execute(() ->
                 dsl.selectFrom(USERS)
-                        .where(USERS.REFRESH_TOKEN.equalIgnoreCase(refreshToken))
+                        .where(USERS.REFRESH_TOKEN.eq(refreshToken))
                         .fetchOptional()
                         .map(mapper::toDomain)
         );

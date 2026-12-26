@@ -36,7 +36,7 @@ public class ResultTransactionAspect {
 
             Object returned = joinPoint.proceed();
 
-            if (returned instanceof Result<?> result && result.isFailure()) {
+            if (returned instanceof Result<?> result && result.isFailure() && resultTransaction.rollbackOnFailure()) {
 
                 if (status.isNewTransaction()) {
                     transactionManager.rollback(status);

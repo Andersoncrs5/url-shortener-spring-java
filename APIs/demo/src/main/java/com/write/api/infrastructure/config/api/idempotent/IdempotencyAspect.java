@@ -1,9 +1,10 @@
 package com.write.api.infrastructure.config.api.idempotent;
 
-import com.write.api.infrastructure.config.security.classes.UserPrincipal;
+import org.springframework.http.ResponseEntity;
+import com.write.api.core.domain.service.TokenHasher;
+import com.write.api.ports.out.security.CurrentUserProvider;
 import com.write.api.core.domain.exception.BusinessRuleException;
 import com.write.api.core.domain.exception.ConflictRuleException;
-import com.write.api.core.domain.exception.InternalServerErrorException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,25 +25,24 @@ public class IdempotencyAspect {
 
     private final StringRedisTemplate redisTemplate;
     private final HttpServletRequest request;
+    private final CurrentUserProvider currentUser;
 
     @Around("@annotation(idempotent)")
     public Object execute(ProceedingJoinPoint joinPoint, Idempotent idempotent) throws Throwable {
         String headerKey = request.getHeader("X-Idempotency-Key");
         if (headerKey == null || headerKey.isBlank()) {
-            throw new BusinessRuleException("Header X-Idempotency-Key is required.", HttpStatus.FORBIDDEN);
+            throw new BusinessRuleException("Header X-Idempotency-Key is required.", HttpStatus.BAD_REQUEST);
         }
 
-        Long userId = extractUserId(joinPoint.getArgs());
+        // O método entra na chave: a mesma chave em operações diferentes não é repetição.
+        String fullKey = String.format("idempotency:%s:%s:%s",
+                caller(), joinPoint.getSignature().toShortString(), headerKey);
 
-        String fullKey = String.format("idempotency:%d:%s", userId, headerKey);
-
-        log.info("Trying to get lock to the key: {}", fullKey);
         Boolean acquired = redisTemplate.opsForValue().setIfAbsent(
                 fullKey,
                 "PROCESSING",
                 Duration.ofSeconds(idempotent.expire())
         );
-        log.info("Lock got? {}", acquired);
 
         if (Boolean.FALSE.equals(acquired)) {
             String status = redisTemplate.opsForValue().get(fullKey);
@@ -55,6 +55,11 @@ public class IdempotencyAspect {
         try {
             Object result = joinPoint.proceed();
 
+            if (result instanceof ResponseEntity<?> response && response.getStatusCode().isError()) {
+                redisTemplate.delete(fullKey);
+                return result;
+            }
+
             redisTemplate.opsForValue().set(fullKey, "COMPLETED", Duration.ofSeconds(idempotent.expire()));
 
             return result;
@@ -66,12 +71,12 @@ public class IdempotencyAspect {
         }
     }
 
-    private Long extractUserId(Object[] args) {
-        for (Object arg : args) {
-            if (arg instanceof UserPrincipal principal) {
-                return principal.getId();
-            }
-        }
-        throw new InternalServerErrorException("Idempotency failed: UserPrincipal not found in method arguments.");
+    /** Usuário logado; senão a API key (só o hash); senão anônimo. */
+    private String caller() {
+        Long userId = currentUser.id();
+        if (userId != null) return userId.toString();
+
+        String apiKey = request.getHeader("X-API-KEY");
+        return apiKey != null ? "key-" + TokenHasher.sha256(apiKey) : "anonymous";
     }
 }

@@ -157,7 +157,7 @@ public class UrlTagControllerTest extends BaseControllerTest {
         UserTest user = this.helper.createNewUser();
         var key = UUID.randomUUID().toString();
 
-        MvcResult result = mockMvc.perform(delete(URL + "/" + (user.tokens().user().getId()))
+        MvcResult result = mockMvc.perform(delete(URL + "/" + (user.tokens().user().id()))
                         .header("X-Idempotency-Key", key)
                         .header("Authorization", "Bearer " + user.tokens().token()))
                 .andExpect(status().isNotFound())

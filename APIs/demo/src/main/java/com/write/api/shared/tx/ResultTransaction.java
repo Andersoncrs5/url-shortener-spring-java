@@ -19,6 +19,9 @@ public @interface ResultTransaction {
 
     Propagation propagation() default Propagation.REQUIRED;
 
+    /** false grava mesmo quando o Result é de falha. Exceções continuam desfazendo tudo. */
+    boolean rollbackOnFailure() default true;
+
     Isolation isolation() default Isolation.DEFAULT;
 
 }

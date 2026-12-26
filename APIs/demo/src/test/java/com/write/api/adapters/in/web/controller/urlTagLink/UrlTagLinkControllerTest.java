@@ -349,7 +349,7 @@ public class UrlTagLinkControllerTest extends BaseControllerTest {
         String key = UUID.randomUUID().toString();
 
         MvcResult result = mockMvc.perform(
-                        delete(URL + "/" + user.tokens().user().getId())
+                        delete(URL + "/" + user.tokens().user().id())
                                 .header("X-Idempotency-Key", key)
                                 .header(
                                         "Authorization",
@@ -507,7 +507,7 @@ public class UrlTagLinkControllerTest extends BaseControllerTest {
         );
 
         MvcResult result = mockMvc.perform(
-                        patch(URL + "/" + user.tokens().user().getId())
+                        patch(URL + "/" + user.tokens().user().id())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .header("X-Idempotency-Key", key)
                                 .header("Authorization", "Bearer " + user.tokens().token())
