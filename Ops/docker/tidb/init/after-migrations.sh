@@ -21,3 +21,8 @@ sql "ALTER DATABASE url_shortener SET TIFLASH REPLICA 1"
 echo "Copiando as tabelas para o TiFlash..."
 until [ "$(sql "$pending")" -eq 0 ]; do sleep 2; done
 echo "Todas as tabelas de url_shortener têm réplica no TiFlash."
+
+# As consultas do Grafana só leem do TiFlash, sem pesar no banco das transações. Vale para conexões novas.
+# Não dá para pedir isso na consulta: o Grafana apaga comentários do SQL, e a dica do TiDB é um comentário.
+sql "SET GLOBAL init_connect = \"SET SESSION tidb_isolation_read_engines = IF(CURRENT_USER() LIKE 'grafana@%', 'tiflash,tidb', 'tikv,tiflash,tidb')\""
+echo "O Grafana consulta só o TiFlash."

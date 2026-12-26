@@ -250,8 +250,8 @@ def overview():
 
 
 def business():
-    flash = "/*+ READ_FROM_STORAGE(TIFLASH[u]) */"
-    total = lambda q: f"SELECT {flash} COUNT(*) AS total FROM {q}"
+    # O TiDB manda as consultas do usuário grafana para o TiFlash: ver Ops/docker/tidb/init/after-migrations.sh.
+    total = lambda q: f"SELECT COUNT(*) AS total FROM {q}"
     visits = 'short_url_visits_total'
     return dashboard("business", "Negócio", [
         sql("Usuários", total("url_shortener.users u"), "stat", width=4),
@@ -261,9 +261,9 @@ def business():
         stat("Bloqueadas", f'sum(increase({visits}{{outcome="blocked"}}[$__range]))', decimals=0, about="Por regra, senha, validade ou link desativado."),
         stat("Links não encontrados", f'sum(increase({visits}{{outcome="not_found"}}[$__range]))', decimals=0),
         row("Criação"),
-        sql("Links criados", f"SELECT {flash} $__timeGroup(u.created_at, $__interval) AS time, COUNT(*) AS links FROM url_shortener.urls u WHERE $__timeFilter(u.created_at) GROUP BY 1 ORDER BY 1", "lines", "Consulta no TiFlash, sem pesar no banco das transações."),
-        sql("Usuários novos", f"SELECT {flash} $__timeGroup(u.created_at, $__interval) AS time, COUNT(*) AS usuarios FROM url_shortener.users u WHERE $__timeFilter(u.created_at) GROUP BY 1 ORDER BY 1", "lines"),
-        sql("Links por situação", f"SELECT {flash} u.status, COUNT(*) AS total FROM url_shortener.urls u GROUP BY u.status ORDER BY total DESC", "bars"),
+        sql("Links criados", f"SELECT $__timeGroup(u.created_at, $__interval) AS time, COUNT(*) AS links FROM url_shortener.urls u WHERE $__timeFilter(u.created_at) GROUP BY 1 ORDER BY 1", "lines", "Consulta no TiFlash, sem pesar no banco das transações."),
+        sql("Usuários novos", f"SELECT $__timeGroup(u.created_at, $__interval) AS time, COUNT(*) AS usuarios FROM url_shortener.users u WHERE $__timeFilter(u.created_at) GROUP BY 1 ORDER BY 1", "lines"),
+        sql("Links por situação", f"SELECT u.status, COUNT(*) AS total FROM url_shortener.urls u GROUP BY u.status ORDER BY total DESC", "bars"),
         row("Uso"),
         lines("Aberturas por resultado", [(f'sum(rate({visits}{{outcome="redirected"}}{R})) or vector(0)', "abriu"),
                                           (f'sum(rate({visits}{{outcome="blocked"}}{R})) or vector(0)', "bloqueado"),
@@ -454,7 +454,7 @@ def tiflash():
     current, event = "tiflash_system_current_metric_", "tiflash_system_profile_event_"
     return dashboard("tiflash", "TiFlash", [
         up("Situação", "tiflash"),
-        stat("No ar há", f"max(tiflash_system_asynchronous_metric_Uptime)", "s"),
+        stat("No ar há", 'time() - max(container_start_time_seconds{service="tiflash"})', "s"),
         stat("Regiões copiadas", 'sum(pd_cluster_status{type="learner_count"})', about="Pedaços de tabela com cópia em colunas."),
         stat("Espaço usado", f"max({current}StoreSizeUsed)", "bytes"),
         stat("Memória em uso", f"max({current}MemoryTracking)", "bytes"),

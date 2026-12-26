@@ -133,7 +133,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "max(tiflash_system_asynchronous_metric_Uptime)",
+     "expr": "time() - max(container_start_time_seconds{service=\"tiflash\"})",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,

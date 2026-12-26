@@ -52,7 +52,7 @@
       "type": "mysql",
       "uid": "tidb"
      },
-     "rawSql": "SELECT /*+ READ_FROM_STORAGE(TIFLASH[u]) */ COUNT(*) AS total FROM url_shortener.users u",
+     "rawSql": "SELECT COUNT(*) AS total FROM url_shortener.users u",
      "rawQuery": true,
      "editorMode": "code",
      "format": "table"
@@ -113,7 +113,7 @@
       "type": "mysql",
       "uid": "tidb"
      },
-     "rawSql": "SELECT /*+ READ_FROM_STORAGE(TIFLASH[u]) */ COUNT(*) AS total FROM url_shortener.urls u WHERE u.status = 'ACTIVE'",
+     "rawSql": "SELECT COUNT(*) AS total FROM url_shortener.urls u WHERE u.status = 'ACTIVE'",
      "rawQuery": true,
      "editorMode": "code",
      "format": "table"
@@ -174,7 +174,7 @@
       "type": "mysql",
       "uid": "tidb"
      },
-     "rawSql": "SELECT /*+ READ_FROM_STORAGE(TIFLASH[u]) */ COUNT(*) AS total FROM url_shortener.urls u WHERE $__timeFilter(u.created_at)",
+     "rawSql": "SELECT COUNT(*) AS total FROM url_shortener.urls u WHERE $__timeFilter(u.created_at)",
      "rawQuery": true,
      "editorMode": "code",
      "format": "table"
@@ -433,7 +433,7 @@
       "type": "mysql",
       "uid": "tidb"
      },
-     "rawSql": "SELECT /*+ READ_FROM_STORAGE(TIFLASH[u]) */ $__timeGroup(u.created_at, $__interval) AS time, COUNT(*) AS links FROM url_shortener.urls u WHERE $__timeFilter(u.created_at) GROUP BY 1 ORDER BY 1",
+     "rawSql": "SELECT $__timeGroup(u.created_at, $__interval) AS time, COUNT(*) AS links FROM url_shortener.urls u WHERE $__timeFilter(u.created_at) GROUP BY 1 ORDER BY 1",
      "rawQuery": true,
      "editorMode": "code",
      "format": "time_series"
@@ -499,7 +499,7 @@
       "type": "mysql",
       "uid": "tidb"
      },
-     "rawSql": "SELECT /*+ READ_FROM_STORAGE(TIFLASH[u]) */ $__timeGroup(u.created_at, $__interval) AS time, COUNT(*) AS usuarios FROM url_shortener.users u WHERE $__timeFilter(u.created_at) GROUP BY 1 ORDER BY 1",
+     "rawSql": "SELECT $__timeGroup(u.created_at, $__interval) AS time, COUNT(*) AS usuarios FROM url_shortener.users u WHERE $__timeFilter(u.created_at) GROUP BY 1 ORDER BY 1",
      "rawQuery": true,
      "editorMode": "code",
      "format": "time_series"
@@ -565,7 +565,7 @@
       "type": "mysql",
       "uid": "tidb"
      },
-     "rawSql": "SELECT /*+ READ_FROM_STORAGE(TIFLASH[u]) */ u.status, COUNT(*) AS total FROM url_shortener.urls u GROUP BY u.status ORDER BY total DESC",
+     "rawSql": "SELECT u.status, COUNT(*) AS total FROM url_shortener.urls u GROUP BY u.status ORDER BY total DESC",
      "rawQuery": true,
      "editorMode": "code",
      "format": "table"
