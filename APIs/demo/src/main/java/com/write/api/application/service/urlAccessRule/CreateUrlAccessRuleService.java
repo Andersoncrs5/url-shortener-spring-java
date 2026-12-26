@@ -69,6 +69,7 @@ public class CreateUrlAccessRuleService implements CreateUrlAccessRuleUseCase {
         access.setRuleValue(isPassword ? passwordEncoder.encode(dto.ruleValue()) : dto.ruleValue());
         access.setAssignedByUserId(assignedByUserId);
         access.setId(idGen.nextId());
+        access.setActive(true);
 
         try {
             UrlAccessRuleModel inserted = repository.insert(access);

@@ -1,5 +1,6 @@
 package com.read.api.application.replication;
 
+import java.util.Optional;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.utils.metrics.observed.ObservedMetric;
 import com.read.api.utils.result.Result;
@@ -22,13 +23,17 @@ public class ReplicateChangeUseCase {
     }
 
     @ObservedMetric("cdc.replicate")
-    public ChangeEvent execute(String payload) {
-        ChangeEvent event = reader.read(payload);
+    public Optional<ChangeEvent> execute(String payload) {
+        Optional<ChangeEvent> event = reader.read(payload);
+        event.ifPresent(this::apply);
+        return event;
+    }
+
+    private void apply(ChangeEvent event) {
         TableReplicator<?> replicator = replicators.get(event.table());
         if (replicator == null) throw new ReplicationException("No replicator for table " + event.table());
 
         event.rows().forEach(row -> apply(replicator, event.type(), row));
-        return event;
     }
 
     private <T> void apply(TableReplicator<T> replicator, ChangeType type, ChangeEvent.Row row) {

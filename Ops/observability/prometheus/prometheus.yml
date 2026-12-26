@@ -1,56 +1,68 @@
 global:
-  scrape_interval: 10s
+  scrape_interval: 15s
 
 scrape_configs:
-  - job_name: "write-api"
-    metrics_path: "/actuator/prometheus"
-    static_configs:
-      - targets: ["demo:8080"]
+  - job_name: write-api
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: ["demo:8081"] }]
+  - job_name: read-api
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: ["api:8081"] }]
+  - job_name: notify-api
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: ["notify:8081"] }]
 
-  - job_name: "read-api"
-    metrics_path: "/actuator/prometheus"
-    static_configs:
-      - targets: ["api:8080"]
+  - job_name: tidb
+    static_configs: [{ targets: ["tidb-server:10080"] }]
+  - job_name: tikv
+    static_configs: [{ targets: ["tikv:20180"] }]
+  - job_name: pd
+    static_configs: [{ targets: ["pd:2379"] }]
+  - job_name: tiflash
+    static_configs: [{ targets: ["tiflash:8234"] }]
+  - job_name: tiflash-proxy
+    static_configs: [{ targets: ["tiflash:20292"] }]
+  - job_name: ticdc
+    static_configs: [{ targets: ["ticdc:8300"] }]
 
-  - job_name: "tidb"
-    metrics_path: /metrics
-    static_configs:
-      - targets: ["tidb-server:10080"]
+  - job_name: kafka
+    static_configs: [{ targets: ["redpanda:7071"] }]
+  - job_name: kafka-lag
+    static_configs: [{ targets: ["kafka-exporter:8080"] }]
+  - job_name: mongodb
+    static_configs: [{ targets: ["mongodb-exporter:9216", "mongodb2-exporter:9216"] }]
+  - job_name: dragonfly
+    static_configs: [{ targets: ["dragonfly:6379"] }]
+  - job_name: redis-exporter
+    static_configs: [{ targets: ["redis-exporter:9121"] }]
+  - job_name: mailpit
+    static_configs: [{ targets: ["mailpit:8025"] }]
 
-  - job_name: "tikv"
-    static_configs:
-      - targets: ["tikv:20180"]
+  - job_name: jenkins
+    metrics_path: /prometheus/
+    static_configs: [{ targets: ["jenkins:8080"] }]
 
-  - job_name: "pd"
-    static_configs:
-      - targets: ["pd:2379"]
-
-  - job_name: "ticdc"
-    static_configs:
-      - targets: ["ticdc:8300"]
-
-  - job_name: "mongodb"
-    static_configs:
-      - targets: ["mongodb-exporter:9216"]
-
-  - job_name: "kafka"
-    static_configs:
-      - targets: ["kafka-exporter:8080"]
-
-  - job_name: "dragonfly"
-    static_configs:
-      - targets: ["redis-exporter:9121"]
-
-  - job_name: cadvisor
-    static_configs:
-      - targets:
-          - cadvisor:8080
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:9090"] }]
+  - job_name: grafana
+    static_configs: [{ targets: ["grafana:3000"] }]
+  - job_name: loki
+    static_configs: [{ targets: ["loki:3100"] }]
+  - job_name: tempo
+    static_configs: [{ targets: ["tempo:3200"] }]
+  - job_name: alloy
+    static_configs: [{ targets: ["alloy:12345"] }]
 
   - job_name: node
-    static_configs:
-      - targets:
-          - node-exporter:9100
-
-  - job_name: "kafka-jmx"
-    static_configs:
-      - targets: ["kafka-jmx-exporter:9404"]
+    static_configs: [{ targets: ["node-exporter:9100"] }]
+  - job_name: containers
+    static_configs: [{ targets: ["cadvisor:8080"] }]
+    metric_relabel_configs:
+      # Mesmo rótulo do Kubernetes, para os painéis servirem aos dois.
+      - source_labels: [container_label_com_docker_compose_service]
+        target_label: service
+      - source_labels: [service, __name__]
+        regex: ";container_.*"
+        action: drop
+      - regex: container_label_.*|id|image
+        action: labeldrop

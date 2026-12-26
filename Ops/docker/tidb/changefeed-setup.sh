@@ -1,57 +1,44 @@
 #!/bin/sh
+# Um changefeed por tabela, cada um no tópico de mesmo nome. Criados antes das tabelas, para que as linhas iniciais
+# (papéis, administrador) também cheguem ao lado de leitura: changefeed não copia o que já existia.
 set -eu
 
-until nc -z redpanda 9092; do
-  echo "Aguardando Broker de Mensagens (redpanda:9092)..."
-  sleep 3
-done
+SERVER=http://ticdc:8300
+TABLES="api_key_permissions api_keys permissions roles url_access_rule url_redirect_rules url_tag_links url_tags urls user_roles users"
 
-until nc -z pd 2379; do
-  echo "Aguardando TiDB PD (pd:2379)..."
-  sleep 3
-done
+echo "Aguardando o TiCDC..."
+until EXISTING=$(/cdc cli changefeed list --server="$SERVER" 2>/dev/null); do sleep 2; done
 
-echo "Esperando a criacao dos topicos via Spring Boot...."
-sleep 45
+# Colunas que não podem sair do banco de escrita. O hash da senha da URL fica: a leitura confere a senha com ele.
+hidden() {
+  case "$1" in
+    users)    echo "'!password_hash', '!refresh_token'" ;;
+    api_keys) echo "'!key_hash'" ;;
+  esac
+}
 
-DB_NAME="url_shortener"
-TABELAS="api_key_permissions api_keys permissions roles url_access_rule url_redirect_rules url_tag_links url_tags urls user_roles users"
+for TABLE in $TABLES; do
+  ID="sync-url-shortener-$(echo "$TABLE" | tr '_' '-')"
+  if echo "$EXISTING" | grep -q "\"$ID\""; then
+    echo "$ID já existe"
+    continue
+  fi
 
-echo "Iniciando a verificação e criação dos changefeeds dedicados..."
-
-for TABELA in $TABELAS; do
-  echo "--------------------------------------------------------"
-
-  CF_ID=$(echo "sync-$DB_NAME-$TABELA" | tr '_' '-')
-
-  if /cdc cli changefeed list --pd=http://pd:2379 | grep -q "\"$CF_ID\""; then
-    echo "Changefeed já existe: $CF_ID. Pulando a criação."
-  else
-    echo "Criando changefeed para: $DB_NAME.$TABELA -> Topico: $TABELA"
-
-    cat <<EOF > /tmp/filter_$TABELA.toml
-
+  cat > /tmp/changefeed.toml <<EOF
 [filter]
-rules = ["$DB_NAME.$TABELA"]
-
-[[filter.event-filters]]
-matcher = ["$DB_NAME.$TABELA"]
-ignore-event = ["create table", "drop table", "truncate table", "rename table", "alter table"]
+rules = ["url_shortener.$TABLE"]
 
 [sink]
 protocol = "canal-json"
+# Mesma linha, mesma partição: a ordem das mudanças dela se mantém.
+dispatchers = [{ matcher = ["*.*"], partition = "index-value" }]
 EOF
-
-    /cdc cli changefeed create \
-      --pd=http://pd:2379 \
-      --changefeed-id="$CF_ID" \
-      --sink-uri="kafka://redpanda:9092/$TABELA?message-max-bytes=10485760" \
-      --config=/tmp/filter_$TABELA.toml
-
-    echo "Changefeed $CF_ID criado com sucesso!"
+  HIDDEN=$(hidden "$TABLE")
+  if [ -n "$HIDDEN" ]; then
+    echo "column-selectors = [{ matcher = ['url_shortener.$TABLE'], columns = ['*', $HIDDEN] }]" >> /tmp/changefeed.toml
   fi
 
+  /cdc cli changefeed create --server="$SERVER" --changefeed-id="$ID" --config=/tmp/changefeed.toml --no-confirm \
+    --sink-uri="kafka://redpanda:9092/$TABLE?partition-num=6&max-message-bytes=1048588"
 done
-
-echo "--------------------------------------------------------"
-echo "Processo de inicialização dos changefeeds concluído!"
+echo "Changefeeds prontos."

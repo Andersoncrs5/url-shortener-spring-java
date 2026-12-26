@@ -1,0 +1,30 @@
+lowercaseOutputName: true
+lowercaseOutputLabelNames: true
+# Só o que os painéis e alertas usam; tudo daria dezenas de milhares de séries.
+includeObjectNames:
+  - "kafka.server:type=BrokerTopicMetrics,*"
+  - "kafka.server:type=ReplicaManager,*"
+  - "kafka.server:type=KafkaRequestHandlerPool,*"
+  - "kafka.controller:type=KafkaController,*"
+  - "kafka.network:type=RequestMetrics,name=TotalTimeMs,*"
+  - "kafka.log:type=Log,name=Size,*"
+rules:
+  - pattern: kafka.server<type=BrokerTopicMetrics, name=(\w+)PerSec, topic=(.+)><>Count
+    name: kafka_topic_$1_total
+    labels: { topic: "$2" }
+    type: COUNTER
+  - pattern: kafka.server<type=BrokerTopicMetrics, name=(\w+)PerSec><>Count
+    name: kafka_broker_$1_total
+    type: COUNTER
+  - pattern: kafka.server<type=ReplicaManager, name=(\w+)><>Value
+    name: kafka_replica_manager_$1
+  - pattern: kafka.server<type=KafkaRequestHandlerPool, name=RequestHandlerAvgIdlePercent><>OneMinuteRate
+    name: kafka_request_handler_idle_ratio
+  - pattern: kafka.controller<type=KafkaController, name=(\w+)><>Value
+    name: kafka_controller_$1
+  - pattern: kafka.network<type=RequestMetrics, name=TotalTimeMs, request=(Produce|FetchConsumer)><>99thPercentile
+    name: kafka_request_p99_milliseconds
+    labels: { request: "$1" }
+  - pattern: kafka.log<type=Log, name=Size, topic=(.+), partition=(.+)><>Value
+    name: kafka_log_size_bytes
+    labels: { topic: "$1", partition: "$2" }

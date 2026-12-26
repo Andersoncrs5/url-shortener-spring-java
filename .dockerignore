@@ -1,0 +1,5 @@
+# Só o código dos serviços entra na imagem.
+*
+!APIs/*/pom.xml
+!APIs/*/src
+APIs/*/src/test

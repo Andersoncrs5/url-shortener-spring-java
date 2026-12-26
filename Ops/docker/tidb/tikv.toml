@@ -1,0 +1,37 @@
+# Nó único em container de 2,5 GB: os padrões supõem uma máquina só para o TiKV.
+memory-usage-limit = "2GB"
+
+[log]
+level = "warn"
+
+[storage]
+reserve-space = "0MB"
+
+[storage.block-cache]
+capacity = "512MB"
+
+[raftstore]
+capacity = "50GB"
+
+[rocksdb]
+# O padrão exige mais de 120 mil arquivos abertos, acima do limite de muitas máquinas.
+max-open-files = 4096
+
+[rocksdb.defaultcf]
+write-buffer-size = "32MB"
+max-write-buffer-number = 3
+
+[rocksdb.writecf]
+write-buffer-size = "32MB"
+max-write-buffer-number = 3
+
+[raftdb]
+max-open-files = 4096
+
+[raft-engine]
+memory-limit = "128MB"
+
+[cdc]
+sink-memory-quota = "128MB"
+old-value-cache-memory-quota = "64MB"
+incremental-scan-concurrency = 2

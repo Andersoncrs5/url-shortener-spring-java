@@ -28,9 +28,11 @@ public class ChangeConsumer {
             containerFactory = CdcKafkaConfig.CDC
     )
     public void consume(ConsumerRecord<String, String> message) {
-        ChangeEvent event = replicate.execute(message.value());
-        log.debug("Applied {} on {}", event.type(), event.table());
+        replicate.execute(message.value()).ifPresent(this::recordLag);
+    }
 
+    private void recordLag(ChangeEvent event) {
+        log.debug("Applied {} on {}", event.type(), event.table());
         registry.timer("cdc.lag", "table", event.table())
                 .record(Duration.ofMillis(Math.max(0, System.currentTimeMillis() - event.committedAt())));
     }

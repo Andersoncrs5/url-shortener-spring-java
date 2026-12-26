@@ -124,7 +124,7 @@ spring:
     virtual:
       enabled: true
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: localhost:9094
     consumer:
       group-id: url-shortener-group
       auto-offset-reset: earliest

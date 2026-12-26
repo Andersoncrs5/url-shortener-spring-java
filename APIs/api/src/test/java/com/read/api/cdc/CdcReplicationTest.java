@@ -112,6 +112,15 @@ class CdcReplicationTest extends BaseCdcTest {
     }
 
     @Test
+    void shouldIgnoreSchemaChanges() {
+        String ddl = """
+                {"id":0,"database":"url_shortener","table":"urls","pkNames":null,"isDdl":true,"type":"%s","es":1,"ts":1,"sql":"...","data":null,"old":null}""";
+        for (String type : java.util.List.of("CREATE", "CINDEX", "ALTER", "ERASE")) {
+            assertThat(replicate.execute(ddl.formatted(type))).isEmpty();
+        }
+    }
+
+    @Test
     void shouldIgnoreChangeOlderThanTheStoredOne() {
         long id = generator.nextId();
         long now = System.currentTimeMillis();

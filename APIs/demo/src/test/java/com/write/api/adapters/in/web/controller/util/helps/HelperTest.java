@@ -118,6 +118,7 @@ public class HelperTest {
         assertThat(response.traceId()).isNotNull().isEqualTo(key);
 
         assertThat(response.data()).isNotNull();
+        assertThat(response.data().active()).isTrue();
         assertThat(response.data().urlId()).isNotNull().isEqualTo(url.id());
 
         return response.data();

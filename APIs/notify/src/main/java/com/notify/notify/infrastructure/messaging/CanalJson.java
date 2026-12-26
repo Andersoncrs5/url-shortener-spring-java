@@ -8,7 +8,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Evento canal-json do TiCDC: colunas em snake_case, valores em texto, booleano como 0/1 e data com espaço no lugar do T.
- * A linha removida vem em {@code data}, como nas outras mudanças.
+ * Mudança de estrutura (CREATE, ALTER) vem sem linhas. A linha removida vem em {@code data}, como nas outras mudanças.
  */
 record CanalJson(String table, boolean deletion, long committedAt, List<Row> rows) {
 
@@ -16,7 +16,8 @@ record CanalJson(String table, boolean deletion, long committedAt, List<Row> row
         JsonNode root = mapper.readTree(payload);
         List<Row> rows = new ArrayList<>();
         for (JsonNode row : root.path("data")) rows.add(new Row(row));
-        if (rows.isEmpty()) throw new IllegalArgumentException("Change event without rows");
+        boolean schemaChange = root.path("isDdl").asBoolean();
+        if (rows.isEmpty() && !schemaChange) throw new IllegalArgumentException("Change event without rows");
         return new CanalJson(root.path("table").asString(), "DELETE".equals(root.path("type").asString()), root.path("es").asLong(), rows);
     }
 

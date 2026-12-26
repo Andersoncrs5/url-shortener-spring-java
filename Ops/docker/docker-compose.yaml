@@ -1,504 +1,470 @@
+# Antes da primeira vez: ./init-env.sh
+#
+#   docker compose up -d --build                            bancos, mensageria e os três serviços
+#   docker compose --profile observability up -d --build    + Grafana, métricas, logs, traces e alertas
+#   docker compose --profile ci up -d --build               + Jenkins
+#   docker compose --profile full up -d --build             tudo
+#
+# Só as APIs, o Grafana e o Jenkins têm login próprio para o usuário; as outras portas abrem apenas em 127.0.0.1.
+
+x-defaults: &defaults
+  restart: unless-stopped
+  networks: [url_shot_java]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-observability: &observability
+  <<: *defaults
+  profiles: [observability, full]
+
+x-app: &app
+  <<: *defaults
+  healthcheck:
+    # A imagem não tem curl nem wget.
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8081; printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3; grep -q '\"UP\"' <&3"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 90s
+  mem_limit: 1g
+
+x-app-environment: &app-environment
+  # Saúde e métricas em porta própria, que não é publicada.
+  MANAGEMENT_SERVER_PORT: 8081
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_LOGS_EXPORTER: otlp
+  # As métricas saem pelo Micrometer, em /actuator/prometheus.
+  OTEL_METRICS_EXPORTER: none
+  OTEL_RESOURCE_ATTRIBUTES: service.namespace=url-shortener,deployment.environment.name=compose
+
 services:
-  api:
-    environment:
-      - OTEL_METRICS_EXPORTER=none
-      - OTEL_LOGS_EXPORTER=none
-    build:
-      context: ./api
-      dockerfile: Dockerfile
-    container_name: read-api
-    ports:
-      - "8888:8080"
-    networks:
-      - url_shot_java
-    depends_on:
-      mongodb:
-        condition: service_healthy
-      tidb-server:
-        condition: service_healthy
-      redpanda:
-        condition: service_healthy
-      dragonfly:
-        condition: service_started
-      tempo:
-        condition: service_started
-      ticdc-setup:
-        condition: service_completed_successfully
-      mongo-init:
-        condition: service_completed_successfully
-    volumes:
-      - ./api/logs:/var/log/spring
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
-      interval: 15s
-      timeout: 10s
-      retries: 15
-      start_period: 45s
-
+  # ---------------------------------------------------------------- serviços
   demo:
-    environment:
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
-      - OTEL_SERVICE_NAME=demo-spring-app
-      - OTEL_LOGS_EXPORTER=none
-      - OTEL_METRICS_EXPORTER=none
-      - OTEL_TRACES_EXPORTER=otlp
+    <<: *app
+    image: url-shortener/write-api:local
     build:
-      context: ./demo
-      dockerfile: Dockerfile
-    container_name: demo
-    ports:
-      - "8080:8080"
-    networks:
-      - url_shot_java
-    depends_on:
-      mongodb:
-        condition: service_healthy
-      tidb-server:
-        condition: service_healthy
-      redpanda:
-        condition: service_started
-      dragonfly:
-        condition: service_started
-      tempo:
-        condition: service_started
-      ticdc-setup:
-        condition: service_completed_successfully
-    volumes:
-      - ./demo/logs:/var/log/spring
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
-      interval: 15s
-      timeout: 10s
-      retries: 15
-      start_period: 70s
-
-  grafana:
-    image: grafana/grafana:latest
-    container_name: grafana
-    ports:
-        - "3000:3000"
-    depends_on:
-      tidb-server:
-        condition: service_healthy
-      tidb-init:
-        condition: service_completed_successfully
-    volumes:
-        - ./grafana/provisioning:/etc/grafana/provisioning
+      context: ../..
+      dockerfile: Ops/docker/app.Dockerfile
+      args: { SERVICE: demo }
     environment:
-        GF_SECURITY_ADMIN_USER: admin
-        GF_SECURITY_ADMIN_PASSWORD: admin
-        GF_AUTH_ANONYMOUS_ENABLED: true
-        GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
-
-    networks:
-        - url_shot_java
-
-  prometheus:
-    image: victoriametrics/victoria-metrics:latest
-    container_name: prometheus
-    command:
-        - --promscrape.config=/etc/prometheus/prometheus.yml
-        - --storageDataPath=/victoria-metrics-data
-        - --retentionPeriod=30d
-        - --httpListenAddr=:9090
+      <<: *app-environment
+      OTEL_SERVICE_NAME: write-api
+      JWT_SECRET: ${JWT_SECRET:?rode ./init-env.sh}
+      SUPER_ADMIN_NAME: ${SUPER_ADMIN_NAME}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:?rode ./init-env.sh}
+      DB_USERNAME: write_api
+      DB_PASSWORD: ${TIDB_WRITE_PASSWORD}
+      SPRING_DATA_REDIS_PASSWORD: ${DRAGONFLY_PASSWORD}
+    ports: ["8080:8080"]
     depends_on:
-        mongodb-exporter:
-            condition: service_started
-        api:
-            condition: service_healthy
-        demo:
-            condition: service_healthy
-        kafka-exporter:
-            condition: service_started
-        tikv:
-            condition: service_started
-    volumes:
-        - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
-        - victoria_data:/victoria-metrics-data
-    ports:
-        - "9090:9090"
-    networks:
-        - url_shot_java
+      tidb-init: { condition: service_completed_successfully }
+      ticdc-setup: { condition: service_completed_successfully }
+      redpanda: { condition: service_healthy }
+      dragonfly: { condition: service_healthy }
 
-  loki:
-    image: grafana/loki:3.0.0
-    container_name: loki
-    command: -config.file=/etc/loki/local-config.yaml
+  api:
+    <<: *app
+    image: url-shortener/read-api:local
+    build:
+      context: ../..
+      dockerfile: Ops/docker/app.Dockerfile
+      args: { SERVICE: api }
+    environment:
+      <<: *app-environment
+      OTEL_SERVICE_NAME: read-api
+      JWT_SECRET: ${JWT_SECRET}
+      MONGODB_URI: mongodb://read_api:${MONGO_READ_PASSWORD}@mongodb:27017,mongodb2:27017/url_shortener?replicaSet=rs0
+      SPRING_DATA_REDIS_PASSWORD: ${DRAGONFLY_PASSWORD}
+      FORWARD_HEADERS_STRATEGY: ${FORWARD_HEADERS_STRATEGY:-none}
+    ports: ["8888:8080"]
     depends_on:
-      alloy:
-        condition: service_started
-    ports:
-      - "3100:3100"
-    networks:
-      - url_shot_java
+      mongo-init: { condition: service_completed_successfully }
+      ticdc-setup: { condition: service_completed_successfully }
+      redpanda: { condition: service_healthy }
+      dragonfly: { condition: service_healthy }
 
-  tempo:
-    image: grafana/tempo:2.8.2
-    container_name: tempo
-    command:
-      - -config.file=/etc/tempo.yaml
-    volumes:
-      - ./tempo/tempo.yaml:/etc/tempo.yaml
-    ports:
-      - "3200:3200"
-      - "4319:4318"
-    networks:
-      - url_shot_java
-
-  alloy:
-    image: grafana/alloy:latest
-    container_name: alloy
+  notify:
+    <<: *app
+    image: url-shortener/notify-api:local
+    build:
+      context: ../..
+      dockerfile: Ops/docker/app.Dockerfile
+      args: { SERVICE: notify }
+    environment:
+      <<: *app-environment
+      OTEL_SERVICE_NAME: notify-api
+      DB_USERNAME: notify_api
+      DB_PASSWORD: ${TIDB_NOTIFY_PASSWORD}
+      PUBLIC_URL: ${PUBLIC_URL}
     depends_on:
-      demo:
-        condition: service_healthy
-      api:
-        condition: service_healthy
-    ports:
-      - "4317:4317"
-      - "4318:4318"
-    volumes:
-      - ./alloy/config.alloy:/etc/alloy/config.alloy
-      - ./api/logs:/var/log/api-spring
-      - ./demo/logs:/var/log/spring
-    command:
-      - run
-      - /etc/alloy/config.alloy
-    networks:
-      - url_shot_java
+      tidb-init: { condition: service_completed_successfully }
+      ticdc-setup: { condition: service_completed_successfully }
+      redpanda: { condition: service_healthy }
+      mailpit: { condition: service_started }
 
+  mailpit:
+    <<: *defaults
+    image: axllent/mailpit:v1.27
+    environment: { MP_ENABLE_PROMETHEUS: "true" }
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
+    mem_limit: 128m
+
+  # ---------------------------------------------------------------- TiDB
   pd:
-    image: pingcap/pd:latest
-    container_name: pd-url-spring
-    restart: unless-stopped
+    <<: *defaults
+    image: pingcap/pd:v8.5.8
     command:
       - --name=pd1
+      - --data-dir=/data
       - --client-urls=http://0.0.0.0:2379
       - --peer-urls=http://0.0.0.0:2380
       - --advertise-client-urls=http://pd:2379
       - --advertise-peer-urls=http://pd:2380
       - --initial-cluster=pd1=http://pd:2380
-    ports:
-      - "2379:2379"
-      - "2380:2380"
+      # Um TiKV só: a cópia padrão de três nunca seria atendida.
+      - --config=/etc/pd.toml
     volumes:
       - pd_data:/data
-    networks:
-      url_shot_java:
-        aliases:
-          - pd
+      - ./tidb/pd.toml:/etc/pd.toml:ro
+    ports: ["127.0.0.1:2379:2379"]
+    mem_limit: 512m
 
   tikv:
-    image: pingcap/tikv:latest
-    container_name: tikv-url-spring
-    restart: unless-stopped
-    volumes:
-      - tikv_data:/data
+    <<: *defaults
+    image: pingcap/tikv:v8.5.8
     command:
       - --pd=pd:2379
       - --addr=0.0.0.0:20160
       - --advertise-addr=tikv:20160
       - --status-addr=0.0.0.0:20180
       - --data-dir=/data
-    ports:
-      - "20180:20180"
-    depends_on:
-      pd:
-        condition: service_started
-    networks:
-      - url_shot_java
+      - --config=/etc/tikv.toml
+    volumes:
+      - tikv_data:/data
+      - ./tidb/tikv.toml:/etc/tikv.toml:ro
+    depends_on: { pd: { condition: service_started } }
+    mem_limit: 2560m
 
   tidb-server:
-    image: pingcap/tidb:latest
-    container_name: tidb-server-url-spring
-    restart: unless-stopped
-    command:
-      - --store=tikv
-      - --path=pd:2379
-      - --status=10080
-      - --token-limit=1000
-    ports:
-        - "4000:4000"
-        - "10080:10080"
-    depends_on:
-      pd:
-        condition: service_started
-      tikv:
-        condition: service_started
-    networks:
-      - url_shot_java
+    <<: *defaults
+    image: pingcap/tidb:v8.5.8
+    command: [--store=tikv, "--path=pd:2379", --status=10080, --token-limit=1000, --advertise-address=tidb-server]
+    ports: ["127.0.0.1:4000:4000"]
+    depends_on: { tikv: { condition: service_started } }
     healthcheck:
-        test: ["CMD", "curl", "-f", "http://localhost:10080/status"]
-        interval: 10s
-        timeout: 5s
-        retries: 20
+      test: ["CMD", "curl", "-fsS", "http://localhost:10080/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    mem_limit: 1g
+
+  tiflash:
+    <<: *defaults
+    image: pingcap/tiflash:v8.5.8
+    command: [--config, /etc/tiflash/tiflash.toml]
+    volumes:
+      - tiflash_data:/data
+      - ./tidb/flash:/etc/tiflash:ro
+    depends_on: { tidb-server: { condition: service_healthy } }
+    mem_limit: 2g
 
   ticdc:
-    image: pingcap/ticdc:latest
-    container_name: ticdc-url-spring
-    restart: unless-stopped
-    entrypoint:
-      - /cdc
-      - server
-      - --pd=http://pd:2379
-      - --addr=0.0.0.0:8300
-      - --advertise-addr=ticdc:8300
-    ports:
-      - "8300:8300"
-    depends_on:
-      tikv:
-        condition: service_started
-      tidb-server:
-        condition: service_healthy
-      pd:
-        condition: service_started
-    networks:
-      - url_shot_java
-
-  ticdc-setup:
-    image: pingcap/ticdc:latest
-    container_name: ticdc-setup-automation
-    entrypoint: /bin/sh
-    command:
-      - /usr/local/bin/changefeed-setup.sh
-    volumes:
-      - ./tidb/changefeed-setup.sh:/usr/local/bin/changefeed-setup.sh
-    depends_on:
-      ticdc:
-        condition: service_started
-      redpanda:
-        condition: service_healthy
-    networks:
-      - url_shot_java
+    <<: *defaults
+    image: pingcap/ticdc:v8.5.8
+    entrypoint: [/cdc, server, "--pd=http://pd:2379", "--addr=0.0.0.0:8300", "--advertise-addr=ticdc:8300", --data-dir=/data]
+    volumes: [ticdc_data:/data]
+    depends_on: { tidb-server: { condition: service_healthy } }
+    mem_limit: 1g
 
   tidb-init:
-    image: mysql:8
-    container_name: tidb-init
-    depends_on:
-      tidb-server:
-        condition: service_started
-    volumes:
-      - ./tidb/init:/scripts
-    entrypoint: ["/bin/sh", "/scripts/init-db.sh"]
-    networks:
-      - url_shot_java
+    <<: *defaults
+    restart: on-failure
+    image: mysql:8.4
+    entrypoint: [/bin/sh, /scripts/init-db.sh]
+    environment: &tidb-passwords
+      TIDB_ROOT_PASSWORD: ${TIDB_ROOT_PASSWORD:?rode ./init-env.sh}
+      TIDB_WRITE_PASSWORD: ${TIDB_WRITE_PASSWORD}
+      TIDB_NOTIFY_PASSWORD: ${TIDB_NOTIFY_PASSWORD}
+      TIDB_GRAFANA_PASSWORD: ${TIDB_GRAFANA_PASSWORD}
+    volumes: ["./tidb/init:/scripts:ro"]
+    depends_on: { tidb-server: { condition: service_healthy } }
 
+  ticdc-setup:
+    <<: *defaults
+    restart: on-failure
+    image: pingcap/ticdc:v8.5.8
+    entrypoint: [/bin/sh, /scripts/changefeed-setup.sh]
+    volumes: ["./tidb/changefeed-setup.sh:/scripts/changefeed-setup.sh:ro"]
+    depends_on:
+      ticdc: { condition: service_started }
+      redpanda: { condition: service_healthy }
+
+  tidb-after-migrations:
+    <<: *defaults
+    restart: on-failure
+    image: mysql:8.4
+    entrypoint: [/bin/sh, /scripts/after-migrations.sh]
+    environment: *tidb-passwords
+    volumes: ["./tidb/init:/scripts:ro"]
+    depends_on:
+      demo: { condition: service_healthy }
+      notify: { condition: service_healthy }
+      tiflash: { condition: service_started }
+
+  # ---------------------------------------------------------------- mensageria, cache e leitura
   redpanda:
-    image: apache/kafka:4.3.0
-    container_name: redpanda-url-spring
+    <<: *defaults
+    image: url-shortener/kafka:local
+    build: ./kafka
     hostname: redpanda
-    restart: unless-stopped
-    ports:
-      - "9092:9092"
-      - "9094:9094"
-      - "9999:9999"
+    ports: ["127.0.0.1:9094:9094"]
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@redpanda:9093
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://redpanda:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      # 9092 dentro da rede; 9094 para quem roda um serviço fora do Docker.
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://redpanda:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_DEFAULT_REPLICATION_FACTOR: 1
       KAFKA_MIN_INSYNC_REPLICAS: 1
-
-      JMX_PORT: 9999
-      KAFKA_JMX_OPTS: "-Dcom.sun.management.jmxremote -Dcom.sun.management.jmxremote.authenticate=false -Dcom.sun.management.jmxremote.ssl=false -Dcom.sun.management.jmxremote.local.only=false -Dcom.sun.management.jmxremote.rmi.port=9999 -Djava.rmi.server.hostname=redpanda"
-    networks:
-      - url_shot_java
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+      KAFKA_OPTS: -javaagent:/opt/jmx/agent.jar=7071:/opt/jmx/jmx.yml
+    volumes: [redpanda_data:/var/lib/kafka/data]
     healthcheck:
       test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/9092"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 15
-      start_period: 30s
-
-  kafka-jmx-exporter:
-    image: bitnami/jmx-exporter:latest
-    container_name: kafka-jmx-exporter
-    ports:
-        - "9404:9404"
-    volumes:
-        - ./monitoring/kafka-jmx-exporter.yml:/config/jmx-exporter.yml:ro
-    command:
-        - "9404"
-        - "/config/jmx-exporter.yml"
-    depends_on:
-       redpanda:
-          condition: service_healthy
-    networks:
-        - url_shot_java
-
-  kafka-exporter:
-    image: redpandadata/kminion:latest
-    container_name: kafka-exporter
-    ports:
-        - "9308:8080"
-    environment:
-        KAFKA_BROKERS: redpanda:9092
-        KMINION_EXPORTER_ENABLED: "true"
-        KMINION_KAFKA_VERSION: "4.3.0"
-        KMINION_CONSUMERGROUPS_ENABLED: "true"
-        KMINION_TOPICS_GRANULARITY: per_topic
-    depends_on:
-      redpanda:
-        condition: service_healthy
-    networks:
-        - url_shot_java
-
-  cadvisor:
-    image: gcr.io/cadvisor/cadvisor:latest
-    container_name: cadvisor
-    restart: unless-stopped
-    privileged: true
-    ports:
-        - "8085:8080"
-    volumes:
-        - /:/rootfs:ro
-        - /var/run:/var/run:ro
-        - /sys:/sys:ro
-        - /var/lib/docker:/var/lib/docker:ro
-        - /dev/disk:/dev/disk:ro
-    devices:
-        - /dev/kmsg
-    networks:
-        - url_shot_java
-
-  node-exporter:
-    image: prom/node-exporter:latest
-    container_name: node-exporter
-    restart: unless-stopped
-    depends_on:
-      mongodb:
-        condition: service_healthy
-    pid: host
-    ports:
-        - "9100:9100"
-    command:
-        - '--path.rootfs=/host'
-    volumes:
-        - '/:/host:ro,rslave'
-    networks:
-        - url_shot_java
+      retries: 30
+    mem_limit: 1g
 
   akhq:
-    image: tchiotludo/akhq:latest
-    container_name: akhq-url-spring
-    restart: unless-stopped
-    ports:
-      - "8081:8080"
+    <<: *defaults
+    profiles: [tools, full]
+    image: tchiotludo/akhq:0.29.2
+    ports: ["127.0.0.1:8082:8080"]
     environment:
+      JAVA_OPTS: -Xmx256m
       AKHQ_CONFIGURATION: |
         akhq:
           connections:
-            docker-kafka:
+            kafka:
               properties:
                 bootstrap.servers: "redpanda:9092"
-    depends_on:
-      redpanda:
-        condition: service_healthy
-    networks:
-      - url_shot_java
+    depends_on: { redpanda: { condition: service_healthy } }
+    mem_limit: 512m
 
   dragonfly:
-    image: docker.dragonflydb.io/dragonflydb/dragonfly
-    container_name: dragonfly-url-spring
-    restart: unless-stopped
-    command:
-      - dragonfly
-      - --logtostderr
-      - --dir=/data
-      - --maxmemory=4gb
-    ulimits:
-        memlock: -1
-    ports:
-      - "6379:6379"
-    volumes:
-      - dragonfly_data:/data
-    networks:
-      - url_shot_java
-
-  redis-exporter:
-    image: oliver006/redis_exporter
-    environment:
-        REDIS_ADDR: redis://dragonfly:6379
-    ports:
-        - "9121:9121"
-    networks:
-        - url_shot_java
-
-  mongodb:
-    image: mongo:7.0
-    container_name: mongodb_read_api
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongodb_data:/data/db
-    networks:
-      - url_shot_java
+    <<: *defaults
+    image: ghcr.io/dragonflydb/dragonfly:v1.34.2
+    # A senha vem do ambiente, para não aparecer na lista de processos.
+    command: [dragonfly, --logtostderr, --dir=/data, --maxmemory=1gb, --proactor_threads=2]
+    environment: { DFLY_requirepass: "${DRAGONFLY_PASSWORD:?rode ./init-env.sh}" }
+    ulimits: { memlock: -1 }
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [dragonfly_data:/data]
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      # Qualquer resposta serve, até "NOAUTH": prova que está de pé sem precisar da senha.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/6379; printf 'PING\\r\\n' >&3; read -t 2 -r answer <&3; [ -n \"$$answer\" ]"]
       interval: 5s
       timeout: 5s
-      retries: 3
+      retries: 20
+    mem_limit: 1536m
+
+  mongodb: &mongo
+    <<: *defaults
+    image: mongo:7.0.50
+    entrypoint: [/bin/bash, /scripts/start.sh]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?rode ./init-env.sh}
+      MONGO_REPLICA_KEY: ${MONGO_REPLICA_KEY}
+    volumes: ["mongodb_data:/data/db", "./mongo:/scripts:ro"]
+    ports: ["127.0.0.1:27017:27017"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+    mem_limit: 1g
 
   mongodb2:
-    image: mongo:7.0
-    container_name: mongodb2
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
-    ports:
-      - "27018:27017"
-    volumes:
-      - mongo2_data:/data/db
-    networks:
-      - url_shot_java
+    <<: *mongo
+    # Sem usuário inicial: este membro copia tudo do primeiro.
+    environment: { MONGO_REPLICA_KEY: "${MONGO_REPLICA_KEY}" }
+    volumes: ["mongo2_data:/data/db", "./mongo:/scripts:ro"]
+    ports: ["127.0.0.1:27018:27017"]
 
   mongo-init:
-    image: mongo:7.0
-    container_name: mongo-init
-    networks:
-      - url_shot_java
-    depends_on:
-      mongodb:
-        condition: service_healthy
-    entrypoint: >
-      bash -c "
-      echo 'Aguardando o motor do MongoDB responder...';
-      until mongosh --host mongodb:27017 --eval 'db.adminCommand(\"ping\")' &>/dev/null; do
-        sleep 2;
-      done;
-
-      echo 'Inicializando o Replica Set rs0...';
-      mongosh --host mongodb:27017 --eval 'rs.initiate({_id: \"rs0\", members: [{_id: 0, host: \"mongodb:27017\"}, {_id: 1, host: \"mongodb2:27017\"}]})';
-
-      echo 'Aguardando o nó se tornar PRIMARY...';
-      until mongosh --host mongodb:27017 --eval 'db.hello().isWritablePrimary' | grep -q 'true'; do
-        sleep 2;
-      done;
-
-      echo 'Criando usuário administrador (root:root)...';
-      mongosh --host mongodb:27017 --eval 'db.getSiblingDB(\"admin\").createUser({user: \"root\", pwd: \"root\", roles: [{role: \"root\", db: \"admin\"}]})';
-      echo 'Configuração do MongoDB Replica Set finalizada com sucesso!';
-      "
-
-  mongodb-exporter:
-    image: percona/mongodb_exporter:0.51.0
+    <<: *defaults
+    restart: on-failure
+    image: mongo:7.0.50
+    entrypoint: [/bin/bash, /scripts/init.sh]
     environment:
-        - MONGODB_URI=mongodb://root:root@mongodb:27017/admin?authSource=admin&replicaSet=rs0
-    ports:
-      - "9216:9216"
-    networks:
-        - url_shot_java
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_READ_PASSWORD: ${MONGO_READ_PASSWORD}
+      MONGO_MONITOR_PASSWORD: ${MONGO_MONITOR_PASSWORD}
+    volumes: ["./mongo:/scripts:ro"]
     depends_on:
-      mongodb:
-        condition: service_healthy
+      mongodb: { condition: service_healthy }
+      mongodb2: { condition: service_healthy }
 
+  # ---------------------------------------------------------------- observabilidade
+  grafana:
+    <<: *observability
+    image: grafana/grafana:13.4.1
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?rode ./init-env.sh}
+      # Papéis: ninguém entra sem conta, ninguém cria conta sozinho e conta nova só lê.
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_AUTO_ASSIGN_ORG_ROLE: Viewer
+      GF_USERS_VIEWERS_CAN_EDIT: "false"
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: mailpit:1025
+      GF_SMTP_FROM_ADDRESS: grafana@url-shortener.local
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/overview.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      TIDB_GRAFANA_PASSWORD: ${TIDB_GRAFANA_PASSWORD}
+      ALERT_EMAIL: ${ALERT_EMAIL}
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    mem_limit: 512m
+
+  prometheus:
+    <<: *observability
+    image: victoriametrics/victoria-metrics:v1.159.0
+    command:
+      - --promscrape.config=/etc/prometheus/prometheus.yml
+      - --storageDataPath=/victoria-metrics-data
+      - --retentionPeriod=30d
+      - --httpListenAddr=:9090
+      - --memory.allowedPercent=40
+    volumes:
+      - ../observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - victoria_data:/victoria-metrics-data
+    ports: ["127.0.0.1:9090:9090"]
+    mem_limit: 1g
+
+  loki:
+    <<: *observability
+    image: grafana/loki:3.7.11
+    command: [-config.file=/etc/loki/loki.yaml]
+    volumes:
+      - ../observability/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki_data:/loki
+    mem_limit: 768m
+
+  tempo:
+    <<: *observability
+    image: grafana/tempo:2.8.2
+    command: [-config.file=/etc/tempo.yaml]
+    # O volume nasce do root e o Tempo roda sem privilégio.
+    user: "0"
+    volumes:
+      - ../observability/tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo_data:/var/tempo
+    mem_limit: 768m
+
+  alloy:
+    <<: *observability
+    image: grafana/alloy:v1.23.0
+    command: [run, --server.http.listen-addr=0.0.0.0:12345, --storage.path=/var/lib/alloy, /etc/alloy/config.alloy]
+    volumes:
+      - ../observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy
+    ports: ["127.0.0.1:4317:4317", "127.0.0.1:4318:4318"]
+    depends_on: { docker-proxy: { condition: service_started } }
+    mem_limit: 512m
+
+  # O Alloy lê os logs por aqui: o socket do Docker daria a ele o controle da máquina.
+  docker-proxy:
+    <<: *observability
+    image: tecnativa/docker-socket-proxy:v0.4.1
+    environment: { CONTAINERS: 1, NETWORKS: 1, POST: 0, DISABLE_IPV6: 1 }
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    mem_limit: 64m
+
+  cadvisor:
+    <<: *observability
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    privileged: true
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=15s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.service,com.docker.compose.project
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices: [/dev/kmsg]
+    mem_limit: 512m
+
+  node-exporter:
+    <<: *observability
+    image: prom/node-exporter:v1.13.1
+    pid: host
+    command: [--path.rootfs=/host]
+    volumes: ["/:/host:ro"]
+    mem_limit: 64m
+
+  kafka-exporter:
+    <<: *observability
+    image: redpandadata/kminion:v2.7.0
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+      MINION_CONSUMERGROUPS_ENABLED: "true"
+      MINION_CONSUMERGROUPS_GRANULARITY: topic
+      MINION_TOPICS_GRANULARITY: topic
+    depends_on: { redpanda: { condition: service_healthy } }
+    mem_limit: 128m
+
+  redis-exporter:
+    <<: *observability
+    image: oliver006/redis_exporter:v1.100.0
+    environment:
+      REDIS_ADDR: redis://dragonfly:6379
+      REDIS_PASSWORD: ${DRAGONFLY_PASSWORD}
+    mem_limit: 64m
+
+  mongodb-exporter: &mongo-exporter
+    <<: *observability
+    image: percona/mongodb_exporter:0.56.0
+    command: [--mongodb.direct-connect=true, --collector.diagnosticdata, --collector.replicasetstatus, --collector.dbstats]
+    environment:
+      MONGODB_URI: mongodb://monitor:${MONGO_MONITOR_PASSWORD}@mongodb:27017/admin
+    depends_on: { mongo-init: { condition: service_completed_successfully } }
+    mem_limit: 128m
+
+  mongodb2-exporter:
+    <<: *mongo-exporter
+    environment:
+      MONGODB_URI: mongodb://monitor:${MONGO_MONITOR_PASSWORD}@mongodb2:27017/admin
 
 networks:
   url_shot_java:
@@ -507,9 +473,14 @@ networks:
 volumes:
   pd_data:
   tikv_data:
+  tiflash_data:
+  ticdc_data:
   redpanda_data:
   dragonfly_data:
   mongodb_data:
   mongo2_data:
+  grafana_data:
   victoria_data:
-  mongo_shared_config:
+  loki_data:
+  tempo_data:
+  alloy_data:

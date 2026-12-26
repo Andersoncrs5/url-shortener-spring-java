@@ -6,7 +6,7 @@ spring:
     redis:
       host: localhost
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: localhost:9094
   security:
     jwt:
       secret: ${JWT_SECRET:development-only-secret-do-not-use-in-any-shared-environment}

@@ -1,5 +1,8 @@
+listen_host = "0.0.0.0"
 tmp_path = "/data/tmp"
-data_dir = "/data/data"
+
+[storage.main]
+dir = ["/data/db"]
 
 [raft]
 pd_addr = "pd:2379"
@@ -8,15 +11,20 @@ pd_addr = "pd:2379"
 metrics_port = 8234
 
 [flash]
-service_addr = "0.0.0.0:3930"
+service_addr = "tiflash:3930"
 
 [flash.proxy]
-engine-addr = "0.0.0.0:3930"
-raft-addr = "0.0.0.0:20170"
+addr = "0.0.0.0:20170"
+advertise-addr = "tiflash:20170"
 status-addr = "0.0.0.0:20292"
+advertise-status-addr = "tiflash:20292"
 data-dir = "/data/proxy"
+config = "/etc/tiflash/tiflash-learner.toml"
+
+[profiles.default]
+# Consulta pesada falha antes de derrubar o nó.
+max_memory_usage = 1000000000
+max_memory_usage_for_all_queries = 1500000000
 
 [logger]
-level = "info"
-log = "/data/tiflash.log"
-errorlog = "/data/tiflash_error.log"
+level = "warning"

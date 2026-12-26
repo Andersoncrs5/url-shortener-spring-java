@@ -1,12 +1,57 @@
-// =====================================================================
-// 1. RECEIVERS & EXPORTERS (TRACES / TEMPO)
-// =====================================================================
-otelcol.receiver.otlp "default" {
-  grpc {}
-  http {}
+// Traces e logs dos três serviços, enviados pelo agente do OpenTelemetry.
+otelcol.receiver.otlp "apps" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [otelcol.processor.tail_sampling.apps.input]
+    logs   = [otelcol.processor.batch.apps.input]
+  }
+}
+
+// Sonda de saúde não vira trace. O resto fica inteiro: em volume alto, troque keep por amostragem.
+otelcol.processor.tail_sampling "apps" {
+  decision_wait = "5s"
+
+  policy {
+    name = "drop-health-checks"
+    type = "drop"
+
+    drop {
+      drop_sub_policy {
+        name = "actuator"
+        type = "string_attribute"
+
+        string_attribute {
+          key                    = "url.path"
+          values                 = ["/actuator.*"]
+          enabled_regex_matching = true
+        }
+      }
+    }
+  }
+
+  policy {
+    name = "keep"
+    type = "always_sample"
+  }
+
+  output {
+    traces = [otelcol.processor.batch.apps.input]
+  }
+}
+
+otelcol.processor.batch "apps" {
+  timeout = "2s"
 
   output {
     traces = [otelcol.exporter.otlp.tempo.input]
+    logs   = [otelcol.exporter.otlphttp.loki.input]
   }
 }
 
@@ -20,76 +65,40 @@ otelcol.exporter.otlp "tempo" {
   }
 }
 
-// =====================================================================
-// 2. LOGS DO DEMO (SPRING BOOT)
-// =====================================================================
-loki.source.file "spring_logs" {
-  targets = [
-    {
-      __path__ = "/var/log/spring/app.log",
-      app      = "spring-boot",
-    },
-  ]
-  forward_to = [loki.process.parse_demo_json.receiver]
+otelcol.exporter.otlphttp "loki" {
+  client {
+    endpoint = "http://loki:3100/otlp"
+  }
 }
 
-loki.process "parse_demo_json" {
-  stage.json {
-    expressions = {
-      traceId = "mdc.trace_id",
-      spanId  = "mdc.span_id",
-      level   = "level",
-    }
-  }
-
-  stage.labels {
-    values = {
-      traceId = "",
-      spanId  = "",
-      level   = "",
-    }
-  }
-
-  forward_to = [loki.write.local.receiver]
+// Logs dos outros containers.
+discovery.docker "containers" {
+  host = "tcp://docker-proxy:2375"
 }
 
-// =====================================================================
-// 3. LOGS DA READ-API
-// =====================================================================
-loki.source.file "api_logs" {
-  targets = [
-    {
-      __path__ = "/var/log/api-spring/api-spring.log",
-      app      = "read-api",
-    },
-  ]
-  forward_to = [loki.process.parse_api_json.receiver]
-}
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
 
-loki.process "parse_api_json" {
-  stage.json {
-    expressions = {
-      traceId = "mdc.trace_id",
-      spanId  = "mdc.span_id",
-      level   = "level",
-    }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service_name"
   }
 
-  stage.labels {
-    values = {
-      traceId = "",
-      spanId  = "",
-      level   = "",
-    }
+  // Fora do compose, ou serviços que já mandam por OTLP.
+  rule {
+    source_labels = ["service_name"]
+    regex         = "|demo|api|notify"
+    action        = "drop"
   }
-
-  forward_to = [loki.write.local.receiver]
 }
 
-// =====================================================================
-// 4. CLIENT EXPORTER (LOKI)
-// =====================================================================
-loki.write "local" {
+loki.source.docker "containers" {
+  host       = "tcp://docker-proxy:2375"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.write.loki.receiver]
+}
+
+loki.write "loki" {
   endpoint {
     url = "http://loki:3100/loki/api/v1/push"
   }

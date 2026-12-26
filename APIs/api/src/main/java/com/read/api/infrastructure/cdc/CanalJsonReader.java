@@ -1,5 +1,6 @@
 package com.read.api.infrastructure.cdc;
 
+import java.util.Optional;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.read.api.application.replication.ChangeEvent;
@@ -50,9 +51,11 @@ public class CanalJsonReader implements ChangeEventReader {
             .build();
 
     @Override
-    public ChangeEvent read(String payload) {
+    public Optional<ChangeEvent> read(String payload) {
         try {
             JsonNode root = mapper.readTree(payload);
+            if (root.path("isDdl").asBoolean()) return Optional.empty();
+
             JsonNode rows = root.path("data").isArray() ? root.path("data") : root.path("old");
             if (!rows.isArray() || rows.isEmpty()) throw new ReplicationException("Change event without rows");
 
@@ -60,7 +63,7 @@ public class CanalJsonReader implements ChangeEventReader {
             List<ChangeEvent.Row> values = new ArrayList<>();
             rows.forEach(row -> values.add(new JsonRow(row, committedAt)));
 
-            return new ChangeEvent(root.path("table").asText(), ChangeType.valueOf(root.path("type").asText()), committedAt, values);
+            return Optional.of(new ChangeEvent(root.path("table").asText(), ChangeType.valueOf(root.path("type").asText()), committedAt, values));
         } catch (JsonProcessingException | IllegalArgumentException e) {
             throw new ReplicationException("Unreadable change event: " + e.getMessage(), e);
         }

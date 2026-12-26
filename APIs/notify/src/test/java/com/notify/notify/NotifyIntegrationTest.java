@@ -108,6 +108,8 @@ class NotifyIntegrationTest {
 
     @Test
     void shouldIgnoreRepeatedAndOlderChange() {
+        double before = deadLetters("users");
+        kafka.send("users", "7", change("users", "CREATE", 1, "").replace("false", "true").replace("[]", "null"));
         kafka.send("users", "7", change("users", "INSERT", 10, user("Nova")));
         kafka.send("users", "7", change("users", "INSERT", 10, user("Nova")));
         kafka.send("users", "7", change("users", "UPDATE", 9, user("Velha")));
@@ -115,6 +117,7 @@ class NotifyIntegrationTest {
 
         await().untilAsserted(() -> assertThat(users.findById(8L)).isPresent());
         assertThat(users.findById(7L).orElseThrow().name()).isEqualTo("Nova");
+        assertThat(deadLetters("users")).isEqualTo(before);
     }
 
     @Test
