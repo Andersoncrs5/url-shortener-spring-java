@@ -1,6 +1,5 @@
 package com.write.api.application.service.urlAccessRule;
 
-import com.google.common.net.InetAddresses;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.urlAccessRule.UrlAccessRuleCreatedEvent;
 import com.write.api.application.dto.urlAccessRule.CreateUrlAccessRuleDTO;
@@ -22,6 +21,7 @@ import com.write.api.ports.out.repository.IUrlRepository;
 import com.write.api.shared.db.DatabaseConstraintHandler;
 import com.write.api.shared.tx.ResultTransaction;
 import lombok.AccessLevel;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
@@ -29,7 +29,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.time.LocalDateTime;
 
 @Slf4j
 @UseService
@@ -41,6 +40,7 @@ public class CreateUrlAccessRuleService implements CreateUrlAccessRuleUseCase {
     IUrlRepository urlRepository;
     CreateUrlAccessRuleMapper mapper;
     CreateOutboxEventUseCase outbox;
+    PasswordEncoder passwordEncoder;
 
     @Override
     @ResultTransaction
@@ -52,94 +52,8 @@ public class CreateUrlAccessRuleService implements CreateUrlAccessRuleUseCase {
             return Result.failure("Number max of rule is 50", 400);
         }
 
-        if (dto.type() == UrlAccessRuleTypeEnum.MAX_CLICKS) {
-            try {
-                long maxClicks = Long.parseLong(dto.ruleValue());
-
-                if (maxClicks <= 0) {
-                    return Result.failure(
-                            "MAX_CLICKS must be greater than zero",
-                            400
-                    );
-                }
-
-            } catch (NumberFormatException e) {
-                return Result.failure(
-                        "MAX_CLICKS must be a valid number",
-                        400
-                );
-            }
-        }
-
-        if (dto.type() == UrlAccessRuleTypeEnum.RATE_LIMIT) {
-            try {
-                long rateLimit = Long.parseLong(dto.ruleValue());
-
-                if (rateLimit <= 0) {
-                    return Result.failure(
-                            "RATE_LIMIT must be greater than zero",
-                            400
-                    );
-                }
-
-            } catch (NumberFormatException e) {
-                return Result.failure(
-                        "RATE_LIMIT must be a valid number",
-                        400
-                );
-            }
-        }
-
-        if (dto.type() == UrlAccessRuleTypeEnum.EXPIRES_AT) {
-
-            if (dto.expiresAt() == null) {
-                return Result.failure(
-                        "EXPIRES_AT requires an expiration date",
-                        400
-                );
-            }
-
-            if (dto.expiresAt().isBefore(LocalDateTime.now())) {
-                return Result.failure(
-                        "EXPIRES_AT must be a future date",
-                        400
-                );
-            }
-        }
-
-        if (
-                (dto.type() == UrlAccessRuleTypeEnum.COUNTRY_ALLOW ||
-                        dto.type() == UrlAccessRuleTypeEnum.COUNTRY_BLOCK)
-                        &&
-                        !dto.ruleValue().matches("^[A-Z]{2}$")
-        ) {
-            return Result.failure(
-                    "Country code must be a valid ISO-3166 alpha-2 code (e.g. BR, US, FR)",
-                    400
-            );
-        }
-
-        if (
-                dto.type() == UrlAccessRuleTypeEnum.IP_ALLOW ||
-                        dto.type() == UrlAccessRuleTypeEnum.IP_BLOCK
-        ) {
-            if (!InetAddresses.isInetAddress(dto.ruleValue())) {
-                return Result.failure(
-                        "Invalid IP address",
-                        400
-                );
-            }
-        }
-
-        if (
-                dto.type() == UrlAccessRuleTypeEnum.USER_AGENT_BLOCK &&
-                        dto.ruleValue().isBlank()
-        ) {
-            return Result.failure(
-                    "User agent cannot be empty",
-                    400
-            );
-        }
+        String problem = UrlAccessRuleValidator.validate(dto.type(), dto.ruleValue(), dto.expiresAt()).orElse(null);
+        if (problem != null) return Result.failure(problem, 400);
 
         boolean isBelong = urlRepository.existsByUserIdAndUrlId(assignedByUserId, dto.urlId());
 
@@ -151,7 +65,8 @@ public class CreateUrlAccessRuleService implements CreateUrlAccessRuleUseCase {
         }
 
         UrlAccessRuleModel access = mapper.toDomain(dto);
-        access.setRuleValue(dto.ruleValue());
+        boolean isPassword = dto.type() == UrlAccessRuleTypeEnum.PASSWORD;
+        access.setRuleValue(isPassword ? passwordEncoder.encode(dto.ruleValue()) : dto.ruleValue());
         access.setAssignedByUserId(assignedByUserId);
         access.setId(idGen.nextId());
 
@@ -168,7 +83,7 @@ public class CreateUrlAccessRuleService implements CreateUrlAccessRuleUseCase {
                                     inserted.getId(),
                                     inserted.getUrlId(),
                                     inserted.getAssignedByUserId(),
-                                    inserted.getRuleValue(),
+                                    isPassword ? null : inserted.getRuleValue(),
                                     inserted.getType(),
                                     inserted.getCreatedAt()
                             )

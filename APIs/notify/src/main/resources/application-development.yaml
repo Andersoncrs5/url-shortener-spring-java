@@ -1,0 +1,8 @@
+# Uso local, com a infraestrutura do Ops/docker publicada em localhost.
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:4000/url_shortener_notify
+  mail:
+    host: localhost
+  kafka:
+    bootstrap-servers: localhost:9094

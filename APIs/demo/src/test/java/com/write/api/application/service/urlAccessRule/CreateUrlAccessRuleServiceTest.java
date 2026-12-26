@@ -41,6 +41,10 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
     @Mock
     private CreateUrlAccessRuleMapper mapper;
 
+    @org.mockito.Spy
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder =
+            new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4);
+
     @InjectMocks
     private CreateUrlAccessRuleService service;
 

@@ -1,39 +1,23 @@
 <configuration>
-    <include resource="org/springframework/boot/logging/logback/defaults.xml" />
 
-    <property name="LOG_FILE" value="${LOGGING_FILE_PATH:-./logs}/api-spring.log"/>
+    <!-- Fora de desenvolvimento e teste o log sai em JSON no console. O agente do OpenTelemetry envia
+         as mesmas linhas para o coletor e preenche trace_id e span_id. -->
+    <springProfile name="!development &amp; !test">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="net.logstash.logback.encoder.LogstashEncoder"/>
+        </appender>
+    </springProfile>
 
-    <appender name="JSON_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
-        <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
-            <providers>
-                <timestamp/>
-                <logLevel/>
-                <threadName/>
-                <loggerName/>
-                <message/>
-                <mdc/>
-                <stackTrace/>
-            </providers>
-        </encoder>
-    </appender>
-
-    <appender name="JSON_FILE" class="ch.qos.logback.core.FileAppender">
-        <file>${LOG_FILE}</file>
-        <append>true</append> <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
-        <providers>
-            <timestamp/>
-            <logLevel/>
-            <threadName/>
-            <loggerName/>
-            <message/>
-            <mdc/>
-            <stackTrace/>
-        </providers>
-    </encoder>
-    </appender>
+    <springProfile name="development | test">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>%d{HH:mm:ss} %-5level [%X{trace_id:-}] %logger - %msg%n</pattern>
+            </encoder>
+        </appender>
+    </springProfile>
 
     <root level="INFO">
-        <appender-ref ref="JSON_CONSOLE"/>
-        <appender-ref ref="JSON_FILE"/>
+        <appender-ref ref="CONSOLE"/>
     </root>
+
 </configuration>

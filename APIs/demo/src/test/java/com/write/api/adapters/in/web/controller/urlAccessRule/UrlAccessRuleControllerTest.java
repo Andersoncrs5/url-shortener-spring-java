@@ -20,6 +20,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -176,4 +177,59 @@ public class UrlAccessRuleControllerTest extends BaseControllerTest {
         assertThat(response.data()).isNull();
     }
 
+
+    @Test
+    void shouldStorePasswordAsHashAndNeverReturnIt() throws Exception {
+        UserTest user = this.helper.createNewUser();
+        UrlResponseDTO url = this.helper.createUrl(user, null);
+
+        String created = send(post(URL), user, """
+                {"urlId":"%s","type":"PASSWORD","ruleValue":"segredo-1"}""".formatted(url.id()), 201);
+        assertThat(created).doesNotContain("segredo-1", "$2");
+        long id = objectMapper.readTree(created).at("/data/id").asLong();
+        assertThat(encoder.matches("segredo-1", storedValue(id))).isTrue();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM outbox_events WHERE payload LIKE '%segredo-1%'", Long.class)).isZero();
+
+        String updated = send(patch(URL + "/" + id), user, "{\"ruleValue\":\"segredo-2\"}", 200);
+        assertThat(updated).doesNotContain("segredo-2", "$2");
+        assertThat(encoder.matches("segredo-2", storedValue(id))).isTrue();
+
+        // Mexer em outro campo não pode gerar o hash do hash.
+        send(patch(URL + "/" + id), user, "{\"active\":false}", 200);
+        assertThat(encoder.matches("segredo-2", storedValue(id))).isTrue();
+    }
+
+    @Test
+    void shouldRefuseInvalidValueOnUpdate() throws Exception {
+        UserTest user = this.helper.createNewUser();
+        UrlAccessRuleResponseDTO saved = this.helper.addAccessRuleToUrl(this.helper.createUrl(user, null), user);
+
+        for (String body : java.util.List.of(
+                "{\"type\":\"MAX_CLICKS\",\"ruleValue\":\"dez\"}",
+                "{\"type\":\"IP_ALLOW\",\"ruleValue\":\"999.1.1.1\"}",
+                "{\"type\":\"COUNTRY_ALLOW\"}",
+                "{\"type\":\"PASSWORD\"}",
+                "{\"ruleValue\":\"\"}")) {
+            send(patch(URL + "/" + saved.id()), user, body, 400);
+        }
+        assertThat(storedValue(saved.id())).isEqualTo(saved.ruleValue());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @org.springframework.beans.factory.annotation.Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
+
+    private String storedValue(Long id) {
+        return jdbc.queryForObject("SELECT rule_value FROM url_access_rule WHERE id = ?", String.class, id);
+    }
+
+    private String send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request, UserTest user,
+                        String body, int expected) throws Exception {
+        return mockMvc.perform(request
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + user.tokens().token())
+                        .header("X-Idempotency-Key", UUID.randomUUID().toString())
+                        .content(body))
+                .andExpect(status().is(expected))
+                .andReturn().getResponse().getContentAsString();
+    }
 }
