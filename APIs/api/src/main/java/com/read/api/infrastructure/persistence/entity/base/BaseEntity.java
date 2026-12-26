@@ -17,6 +17,9 @@ public abstract class BaseEntity {
     Long id;
     Long version;
 
+    /** Commit da última mudança replicada, em milissegundos. */
+    Long committedAt;
+
     LocalDateTime createdAt;
     LocalDateTime updatedAt;
 }

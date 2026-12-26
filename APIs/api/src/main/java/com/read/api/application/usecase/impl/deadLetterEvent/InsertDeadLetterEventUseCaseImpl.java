@@ -24,6 +24,8 @@ public class InsertDeadLetterEventUseCaseImpl implements InsertDeadLetterEventUs
     @Retry(name = "insert")
     @ObservedMetric("dead.letter.event.insert")
     public @NotNull Result<DeadLetterEventModel> execute(DeadLetterEventModel letter) {
+        if (repository.existsByOrigin(letter.getTargetDlqTopic(), letter.getEventId())) return Result.success(letter);
+
         DeadLetterEventModel inserted = repository.insert(letter);
 
         return Result.success(inserted, 201);

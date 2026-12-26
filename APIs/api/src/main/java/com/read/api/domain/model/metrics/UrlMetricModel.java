@@ -1,5 +1,6 @@
 package com.read.api.domain.model.metrics;
 
+import lombok.Setter;
 import com.fasterxml.jackson.databind.JsonSerializer;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.read.api.domain.enums.BrowserEnum;
@@ -11,11 +12,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.FieldDefaults;
 
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 
 @Getter
+@Setter
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class UrlMetricModel extends BaseMetric {
 

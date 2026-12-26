@@ -12,6 +12,11 @@ public interface UrlRedirectRuleRepository
         extends BaseRepository<UrlRedirectRuleModel, Long, UrlRedirectRuleFilter> {
     List<UrlRedirectRuleModel> findActiveRulesByUrlId(@IsId Long urlId);
 
+    /** Regras ligadas da URL, inclusive as que ainda vão começar. */
+    List<UrlRedirectRuleModel> findAllByUrlId(Long urlId);
+
+    long countByUrlId(Long urlId);
+
     Optional<Long> findUrlIdById(@IsId Long id);
 }
 

@@ -1,5 +1,7 @@
 package com.read.api.api.controller.urlTag;
 
+import com.read.api.application.security.ResourceAccess;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.read.api.api.controller.base.RestApiController;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.api.dto.tag.UrlTagDTO;
@@ -22,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UrlTagController implements UrlTagControllerDocs {
     UrlTagMapperController mapper;
+    ResourceAccess access;
 
     FindFilterUrlTagUseCase findAll;
     FindUrlTagByIdUseCase findById;
@@ -30,11 +33,14 @@ public class UrlTagController implements UrlTagControllerDocs {
     ExistsUrlTagBySlugUseCase existsBySlug;
 
     @Override
+    @PreAuthorize("isAuthenticated()")
     @RateLimited("read-low")
     public ResponseEntity<Page<UrlTagDTO>> findAllFilter(
             UrlTagFilter filter,
             UrlTagPageRequestDTO page
     ) {
+        Long owner = access.ownerScope();
+        if (owner != null) filter.setUserId(owner);
         Page<UrlTagModel> result = findAll.execute(filter, page.toPageable());
 
         var items = result.map(mapper::toDTO);
@@ -43,6 +49,7 @@ public class UrlTagController implements UrlTagControllerDocs {
     }
 
     @Override
+    @PreAuthorize("@access.tag(#id)")
     @RateLimited("read-strong")
     public ResponseEntity<ResponseHTTP<UrlTagDTO>> findById(
             Long id
@@ -59,20 +66,21 @@ public class UrlTagController implements UrlTagControllerDocs {
                 .body(
                         ResponseHTTP.success(
                                 mapper.toDTO(result.getValue()),
-                                "Url Tag not found"
+                                "Url Tag found"
                         )
                 );
 
     }
 
     @Override
+    @PreAuthorize("isAuthenticated()")
     @RateLimited("read-strong")
     public ResponseEntity<ResponseHTTP<Boolean>> nameExists(
             String name
     ) {
 
         Result<Boolean> result =
-                existsByName.execute(name);
+                existsByName.execute(name, access.ownerScope());
 
         return ResponseEntity.ok(
                 ResponseHTTP.success(
@@ -83,12 +91,13 @@ public class UrlTagController implements UrlTagControllerDocs {
     }
 
     @Override
+    @PreAuthorize("isAuthenticated()")
     @RateLimited("read-strong")
     public ResponseEntity<ResponseHTTP<Boolean>> slugExists(
             String slug
     ) {
 
-        Result<Boolean> result = existsBySlug.execute(slug);
+        Result<Boolean> result = existsBySlug.execute(slug, access.ownerScope());
 
         return ResponseEntity.ok(
                 ResponseHTTP.success(

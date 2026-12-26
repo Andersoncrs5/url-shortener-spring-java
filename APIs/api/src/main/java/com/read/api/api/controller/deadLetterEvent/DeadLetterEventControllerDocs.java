@@ -1,5 +1,7 @@
 package com.read.api.api.controller.deadLetterEvent;
 
+import jakarta.validation.Valid;
+
 import com.read.api.api.controller.base.DefaultApiResponses;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.api.dto.deadLetterEvent.DeadLetterEventDTO;
@@ -95,6 +97,10 @@ public interface DeadLetterEventControllerDocs {
     })
     ResponseEntity<Page<DeadLetterEventDTO>> findAllFilter(
             @ParameterObject @ModelAttribute DeadLetterEventFilter filter,
-            @ParameterObject @ModelAttribute DeadLetterEventPageRequestDTO page
+            @ParameterObject @Valid @ModelAttribute DeadLetterEventPageRequestDTO page
     );
+
+    @org.springframework.web.bind.annotation.PostMapping("/{id}/retry")
+    @Operation(summary = "Apply a dead letter again", description = "Administrators only. 409 when it was already processed, 422 when it fails again.")
+    ResponseEntity<ResponseHTTP<Void>> retry(@IsId @PathVariable Long id);
 }

@@ -1,5 +1,7 @@
 package com.read.api.api.controller.user;
 
+import jakarta.validation.Valid;
+
 import com.read.api.api.controller.base.DefaultApiResponses;
 import com.read.api.api.controller.base.swagger.classes.ResponseBooleanDTO;
 import com.read.api.api.dto.ResponseHTTP;
@@ -38,7 +40,7 @@ public interface UserControllerDocs {
             @RequestHeader("X-Idempotency-Key") String idempotencyKey,
 
             @ParameterObject @ModelAttribute UserFilter filter,
-            @ParameterObject @ModelAttribute UserPageRequestDTO page
+            @ParameterObject @Valid @ModelAttribute UserPageRequestDTO page
     );
 
     @GetMapping("/{id}")

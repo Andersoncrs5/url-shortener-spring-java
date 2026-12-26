@@ -14,6 +14,8 @@ public interface DeadLetterEventRepository
         extends BaseRepository<DeadLetterEventModel, Long, DeadLetterEventFilter> {
     Optional<DeadLetterEventModel> findByEventId(Long id);
 
+    boolean existsByOrigin(String dlqTopic, Long eventId);
+
     List<DeadLetterEventModel> findTop100ByStatusAndRetryCountLessThanOrderByCreatedAtAsc(
             DeadLetterStatus status,
             Integer maxRetries

@@ -42,7 +42,8 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/actuator", "/actuator/**").permitAll()
+                        .requestMatchers("/actuator", "/actuator/**", "/error").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/{shortCode}").permitAll()
                         .requestMatchers("/v1/url/r/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated()

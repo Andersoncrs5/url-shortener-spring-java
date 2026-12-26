@@ -64,7 +64,7 @@ public class UrlTagRepositoryImplTest extends BaseRepositoryTest {
     void should_verify_if_url_tag_exists_by_name() {
         UrlTagModel saved = createUrlTag();
 
-        boolean exists = urlTagRepository.existsByName(saved.getName());
+        boolean exists = urlTagRepository.existsByName(saved.getName(), null);
 
         assertTrue(exists);
     }
@@ -73,7 +73,7 @@ public class UrlTagRepositoryImplTest extends BaseRepositoryTest {
     void should_verify_if_url_tag_exists_by_slug() {
         UrlTagModel saved = createUrlTag();
 
-        boolean exists = urlTagRepository.existsBySlug(saved.getSlug());
+        boolean exists = urlTagRepository.existsBySlug(saved.getSlug(), null);
 
         assertTrue(exists);
     }

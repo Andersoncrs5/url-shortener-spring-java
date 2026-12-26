@@ -1,5 +1,7 @@
 package com.read.api.api.controller.urlAccessRule;
 
+import jakarta.validation.Valid;
+
 import com.read.api.api.controller.base.DefaultApiResponses;
 import com.read.api.api.controller.base.swagger.classes.ResponseUrlAccessRuleDTO;
 import com.read.api.api.dto.ResponseHTTP;
@@ -57,7 +59,7 @@ public interface UrlAccessRuleControllerDocs {
     })
     ResponseEntity<Page<UrlAccessRuleDTO>> findAllFilter(
             @ParameterObject @ModelAttribute UrlAccessRuleFilter filter,
-            @ParameterObject @ModelAttribute UrlAccessRulePageRequestDTO page
+            @ParameterObject @Valid @ModelAttribute UrlAccessRulePageRequestDTO page
     );
 
     @GetMapping("/exists")

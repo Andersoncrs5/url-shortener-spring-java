@@ -1,5 +1,7 @@
 package com.read.api.api.controller.urlRedirectRule;
 
+import jakarta.validation.Valid;
+
 import com.read.api.api.controller.base.DefaultApiResponses;
 import com.read.api.api.controller.base.swagger.classes.ResponseUrlRedirectRuleDTO;
 import com.read.api.api.dto.ResponseHTTP;
@@ -37,7 +39,7 @@ public interface UrlRedirectRuleControllerDocs {
     })
     ResponseEntity<Page<UrlRedirectRuleDTO>> findAllFilter(
             @ParameterObject @ModelAttribute UrlRedirectRuleFilter filter,
-            @ParameterObject @ModelAttribute UrlRedirectRulePageRequestDTO page
+            @ParameterObject @Valid @ModelAttribute UrlRedirectRulePageRequestDTO page
     );
 
     @GetMapping("/{id}")

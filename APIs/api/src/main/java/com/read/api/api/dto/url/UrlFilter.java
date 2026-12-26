@@ -1,5 +1,6 @@
 package com.read.api.api.dto.url;
 
+import java.util.List;
 import com.read.api.api.dto.base.BaseFilter;
 import com.read.api.domain.enums.UrlAccessTypeEnum;
 import com.read.api.domain.enums.UrlStatusEnum;
@@ -52,8 +53,6 @@ public class UrlFilter extends BaseFilter {
     @Schema(description = "Set matrix collection containing tag category string name tokens used for analytical lookups")
     Set<String> tags = new HashSet<>();
 
-    @Schema(description = "Internal security credential match lookup search parameter string")
-    String passwordHash;
 
     @Schema(description = "Isolate records by custom slug identifier configuration assignments", example = "true")
     Boolean customAlias;
@@ -75,4 +74,10 @@ public class UrlFilter extends BaseFilter {
 
     @Schema(description = "Ending timestamp threshold boundary monitoring link engagement lookups", example = "2026-07-02T23:59:59")
     LocalDateTime lastAccessAtMax;
+
+    @Schema(description = "Any of these states", example = "ACTIVE,DISABLED")
+    List<UrlStatusEnum> statuses;
+
+    @Schema(description = "Text found in title, description, original URL, domain or short code", example = "campaign")
+    String search;
 }

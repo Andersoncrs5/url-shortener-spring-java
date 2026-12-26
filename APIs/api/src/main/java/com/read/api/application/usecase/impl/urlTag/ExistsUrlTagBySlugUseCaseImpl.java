@@ -21,7 +21,7 @@ public class ExistsUrlTagBySlugUseCaseImpl implements ExistsUrlTagBySlugUseCase 
     @Retry(name = "read")
     @ResultTransaction(readOnly = true)
     @ObservedMetric("url.tag.exists.slug")
-    public Result<Boolean> execute(String slug) {
-        return Result.success(repository.existsBySlug(slug));
+    public Result<Boolean> execute(String slug, Long ownerId) {
+        return Result.success(repository.existsBySlug(slug, ownerId));
     }
 }

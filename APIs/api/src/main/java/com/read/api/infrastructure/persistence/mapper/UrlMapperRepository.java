@@ -11,4 +11,9 @@ public interface UrlMapperRepository {
 
     UrlEntity toEntity(UrlModel model);
 
+    @org.mapstruct.AfterMapping
+    default void countTags(UrlEntity entity, @org.mapstruct.MappingTarget UrlModel model) {
+        model.getMetric().setTagCount((long) entity.getTags().size());
+    }
+
 }

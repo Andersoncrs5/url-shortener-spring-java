@@ -22,4 +22,10 @@ public class UserFilter extends BaseFilter {
 
     @Schema(description = "The dynamic structural data sorting execution rule assigned to rank the result list matrix", example = "NAME_ASC")
     UserOrderBy order;
+
+    @Schema(description = "Users that have this role", example = "ADMIN")
+    String role;
+
+    @Schema(description = "Text found in name or email", example = "maria")
+    String search;
 }

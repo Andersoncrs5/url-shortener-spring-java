@@ -1,6 +1,11 @@
 package com.read.api.infrastructure.config.security;
 
-import com.read.api.domain.repository.UserRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.read.api.api.dto.ResponseHTTP;
+import com.read.api.infrastructure.config.security.classes.UserPrincipal;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.http.HttpStatus;
+
 import com.read.api.utils.metrics.observed.ObservedMetric;
 import com.read.api.utils.result.Result;
 import jakarta.servlet.FilterChain;
@@ -14,10 +19,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 
@@ -28,8 +31,8 @@ import java.io.IOException;
 public class SecurityFilter extends OncePerRequestFilter {
 
     TokenService tokenService;
-    UserRepository userRepository;
     CustomUserDetailsService userDetailsService;
+    ObjectMapper mapper;
 
     @Override
     @ObservedMetric("security.filter.do.filter.internal")
@@ -38,59 +41,33 @@ public class SecurityFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-        String path = request.getRequestURI();
-
-        if (path.startsWith("/actuator") || path.contains("/actuator") ) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-
         String token = this.recoverToken(request);
+        if (token != null && !authenticate(token, response)) return;
 
-        if (token == null) {
-            filterChain.doFilter(request, response);
-            return;
-        }
+        filterChain.doFilter(request, response);
+    }
+
+    private boolean authenticate(String token, HttpServletResponse response) throws IOException {
+        Result<Long> userId = tokenService.validateAccessToken(token);
+        if (userId.isFailure()) return reject(response, userId.getMessage());
 
         try {
-            Result<String> result = tokenService.validateToken(token);
-            String email = result.getValue();
-
-            if (result.isFailure())
-                throw new ResponseStatusException(HttpStatus.valueOf(result.getStatusCode()), result.getMessage());
-
-            if (email == null)
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, result.getMessage());
-
-            boolean exists = this.userRepository.existsByEmailIgnoreCase(email);
-
-            if (!exists) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, result.getMessage());
-
-            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
-
-            UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                    userDetails,
-                    null,
-                    userDetails.getAuthorities()
-            );
-
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-            log.info("User '{}' authenticated successfully.", email);
-
-            filterChain.doFilter(request, response);
-
-        } catch (ResponseStatusException e) {
-            log.warn("Authentication failed ({}): {}", e.getStatusCode(), e.getReason());
-            SecurityContextHolder.clearContext();
-
-            response.setStatus(e.getStatusCode().value());
-            response.getWriter().write(e.getReason());
-        } catch (Exception e) {
-            log.warn("Fail in authentication JWT for a request: {}", e.getMessage());
-            SecurityContextHolder.clearContext();
-
-            filterChain.doFilter(request, response);
+            UserPrincipal user = userDetailsService.loadUserById(userId.getValue());
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
+            return true;
+        } catch (AuthenticationException e) {
+            return reject(response, e.getMessage());
         }
+    }
+
+    private boolean reject(HttpServletResponse response, String reason) throws IOException {
+        log.warn("Authentication failed: {}", reason);
+        SecurityContextHolder.clearContext();
+        response.setStatus(HttpStatus.UNAUTHORIZED.value());
+        response.setContentType("application/json;charset=UTF-8");
+        mapper.writeValue(response.getWriter(), ResponseHTTP.error(reason));
+        return false;
     }
 
     public String recoverToken(HttpServletRequest request) {

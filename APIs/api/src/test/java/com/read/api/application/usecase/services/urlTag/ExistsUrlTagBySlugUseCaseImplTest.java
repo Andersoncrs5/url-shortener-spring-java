@@ -24,11 +24,11 @@ class ExistsUrlTagBySlugUseCaseImplTest extends BaseUseCaseTest {
 
         String slug = "backend";
 
-        when(repository.existsBySlug(slug))
+        when(repository.existsBySlug(slug, null))
                 .thenReturn(true);
 
         Result<Boolean> result =
-                useCase.execute(slug);
+                useCase.execute(slug, null);
 
         assertThat(result).isNotNull();
 
@@ -39,7 +39,7 @@ class ExistsUrlTagBySlugUseCaseImplTest extends BaseUseCaseTest {
                 .isTrue();
 
         verify(repository)
-                .existsBySlug(slug);
+                .existsBySlug(slug, null);
 
         verifyNoMoreInteractions(repository);
     }
@@ -49,11 +49,11 @@ class ExistsUrlTagBySlugUseCaseImplTest extends BaseUseCaseTest {
 
         String slug = "non-existent-slug";
 
-        when(repository.existsBySlug(slug))
+        when(repository.existsBySlug(slug, null))
                 .thenReturn(false);
 
         Result<Boolean> result =
-                useCase.execute(slug);
+                useCase.execute(slug, null);
 
         assertThat(result).isNotNull();
 
@@ -64,7 +64,7 @@ class ExistsUrlTagBySlugUseCaseImplTest extends BaseUseCaseTest {
                 .isFalse();
 
         verify(repository)
-                .existsBySlug(slug);
+                .existsBySlug(slug, null);
 
         verifyNoMoreInteractions(repository);
     }
@@ -74,13 +74,13 @@ class ExistsUrlTagBySlugUseCaseImplTest extends BaseUseCaseTest {
 
         String slug = "java-spring";
 
-        when(repository.existsBySlug(anyString()))
+        when(repository.existsBySlug(anyString(), isNull()))
                 .thenReturn(true);
 
-        useCase.execute(slug);
+        useCase.execute(slug, null);
 
         verify(repository)
-                .existsBySlug(slug);
+                .existsBySlug(slug, null);
     }
 
     @Test
@@ -88,11 +88,11 @@ class ExistsUrlTagBySlugUseCaseImplTest extends BaseUseCaseTest {
 
         String slug = "test";
 
-        when(repository.existsBySlug(slug))
+        when(repository.existsBySlug(slug, null))
                 .thenReturn(true);
 
         Result<Boolean> result =
-                useCase.execute(slug);
+                useCase.execute(slug, null);
 
         assertThat(result.isSuccess())
                 .isTrue();

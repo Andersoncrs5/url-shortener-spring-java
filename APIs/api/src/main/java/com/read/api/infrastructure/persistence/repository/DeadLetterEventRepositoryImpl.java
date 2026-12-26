@@ -128,6 +128,13 @@ public class DeadLetterEventRepositoryImpl
 
     @Override
     @Retry(name = "database")
+    public boolean existsByOrigin(String dlqTopic, Long eventId) {
+        return retryTranslator.execute(() -> template.exists(
+                Query.query(Criteria.where("targetDlqTopic").is(dlqTopic).and("eventId").is(eventId)), entityClass()));
+    }
+
+    @Override
+    @Retry(name = "database")
     public Optional<DeadLetterEventModel> findByEventId(Long id) {
         return retryTranslator.execute(() -> repository.findByEventId(id).map(mapper::toModel));
     }

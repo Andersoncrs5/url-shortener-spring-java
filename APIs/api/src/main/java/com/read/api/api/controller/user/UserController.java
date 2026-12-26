@@ -1,5 +1,7 @@
 package com.read.api.api.controller.user;
 
+import com.read.api.api.controller.base.RequireAdmin;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.read.api.api.controller.base.RestApiController;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.api.dto.user.UserDTO;
@@ -32,6 +34,7 @@ public class UserController implements UserControllerDocs {
     UserMapperController mapper;
 
     @Override
+    @RequireAdmin
     @RateLimited("read-low")
     public ResponseEntity<Page<?>> getAll(
             String idempotencyKey,
@@ -46,6 +49,7 @@ public class UserController implements UserControllerDocs {
     }
 
     @Override
+    @PreAuthorize("@access.user(#id)")
     @RateLimited("read-strong")
     public ResponseEntity<ResponseHTTP<UserDTO>> findById(
             @PathVariable Long id,
@@ -71,6 +75,7 @@ public class UserController implements UserControllerDocs {
     }
 
     @Override
+    @PreAuthorize("isAuthenticated()")
     @RateLimited("read-strong")
     public ResponseEntity<ResponseHTTP<Boolean>> emailExists(
             @RequestParam String email
@@ -86,6 +91,7 @@ public class UserController implements UserControllerDocs {
     }
 
     @Override
+    @PreAuthorize("isAuthenticated()")
     @RateLimited("read-strong")
     public ResponseEntity<ResponseHTTP<Boolean>> nameExists(
             @RequestParam String name

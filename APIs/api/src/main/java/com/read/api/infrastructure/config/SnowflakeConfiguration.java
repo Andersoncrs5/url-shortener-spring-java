@@ -9,7 +9,10 @@ import org.springframework.context.annotation.Configuration;
 public class SnowflakeConfiguration {
 
     @Bean
-    public SnowflakeIdGenerator snowflakeIdGenerator() {
-        return new SnowflakeIdGenerator(1);
+    public SnowflakeIdGenerator snowflakeIdGenerator(
+            @org.springframework.beans.factory.annotation.Value("${app.snowflake.worker-id:-1}") long workerId,
+            @org.springframework.beans.factory.annotation.Value("${HOSTNAME:#{null}}") String hostname
+    ) {
+        return new SnowflakeIdGenerator(WorkerIdResolver.resolve(workerId, hostname));
     }
 }

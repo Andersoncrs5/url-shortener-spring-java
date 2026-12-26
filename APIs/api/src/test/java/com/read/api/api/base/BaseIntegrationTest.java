@@ -10,7 +10,7 @@ import com.read.api.domain.model.*;
 import com.read.api.domain.repository.*;
 import com.read.api.domain.utils.Base62;
 import com.read.api.domain.utils.SnowflakeIdGenerator;
-import com.read.api.infrastructure.config.security.TokenService;
+import com.read.api.support.TestTokens;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +33,6 @@ public class BaseIntegrationTest {
     @Autowired SnowflakeIdGenerator generator;
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
-    @Autowired TokenService tokenService;
 
     @Autowired UserRepository userRepository;
     @Autowired UrlAccessRuleRepository urlAccessRuleRepository;
@@ -131,6 +130,16 @@ public class BaseIntegrationTest {
         return list;
     }
 
+    protected String createAdmin() {
+        return TestTokens.access(createUserWithRoles("ADMIN"));
+    }
+
+    protected UserModel createUserWithRoles(String... roles) {
+        UserModel user = createUserFast();
+        user.setRoles(new ArrayList<>(java.util.List.of(roles)));
+        return userRepository.save(user);
+    }
+
     protected String createUser() {
 
         UserModel user = new UserModel();
@@ -145,7 +154,7 @@ public class BaseIntegrationTest {
 
         UserModel inserted = userRepository.insert(user);
 
-        return tokenService.generateToken(inserted);
+        return TestTokens.access(inserted);
     }
 
     protected UserModel createUser(

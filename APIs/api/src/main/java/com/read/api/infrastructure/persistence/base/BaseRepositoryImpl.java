@@ -1,5 +1,12 @@
 package com.read.api.infrastructure.persistence.base;
 
+import com.read.api.infrastructure.persistence.entity.UrlEntity;
+import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.mongodb.core.query.Update;
+import org.bson.Document;
+import org.springframework.dao.DuplicateKeyException;
+
 import com.mongodb.client.result.DeleteResult;
 import com.read.api.api.dto.base.BaseFilter;
 import com.read.api.domain.model.base.BaseModel;
@@ -18,6 +25,7 @@ import org.springframework.data.mongodb.core.query.Query;
 
 import java.util.List;
 
+@Slf4j
 public abstract class BaseRepositoryImpl<TModel extends BaseModel, TEntity extends BaseEntity, ID> {
 
     protected final MongoTemplate template;
@@ -52,29 +60,60 @@ public abstract class BaseRepositoryImpl<TModel extends BaseModel, TEntity exten
         });
     }
 
+    /** Campos que a replicação não pode sobrescrever. */
+    protected Set<String> localFields() {
+        return Set.of();
+    }
+
+    @Retry(name = "database")
+    public void replicate(TModel model) {
+        retryTranslator.execute(() -> {
+            TEntity entity = toEntity(model);
+            Document values = new Document();
+            template.getConverter().write(entity, values);
+
+            Update update = new Update();
+            template.getConverter().getMappingContext().getRequiredPersistentEntity(entityClass()).forEach(property -> {
+                String field = property.getFieldName();
+                if (property.isIdProperty() || localFields().contains(field)) return;
+                if (values.containsKey(field)) update.set(field, values.get(field));
+                else update.unset(field);
+            });
+
+            Criteria target = Criteria.where("_id").is(entity.getId());
+            if (entity.getCommittedAt() != null) target.orOperator(
+                    Criteria.where("committedAt").exists(false),
+                    Criteria.where("committedAt").lte(entity.getCommittedAt()));
+
+            try {
+                template.upsert(Query.query(target), update, entityClass());
+            } catch (DuplicateKeyException e) {
+                if (!template.exists(Query.query(Criteria.where("_id").is(entity.getId())
+                        .and("committedAt").gt(entity.getCommittedAt())), entityClass())) throw e;
+                log.debug("Ignoring stale change of {} {}", entityClass().getSimpleName(), entity.getId());
+            }
+        });
+    }
+
     protected Page<TModel> toPage(Query query, Pageable pageable) {
         return retryTranslator.execute(() -> {
             query.with(pageable);
+            List<TModel> content = template.find(query, entityClass()).stream().map(this::toModel).toList();
 
-            List<TModel> content = template.find(query, entityClass())
-                    .stream()
-                    .map(this::toModel)
-                    .toList();
-
-            long total;
-            long offset = pageable.getOffset();
-            int pageSize = pageable.getPageSize();
-
-            if (offset == 0 && content.size() < pageSize) {
-                total = content.size();
-            } else if (content.isEmpty() && offset > 0) {
-                total = offset;
-            } else {
-                total = template.count(query.skip(-1).limit(-1), entityClass());
-            }
+            boolean lastPage = content.size() < pageable.getPageSize() && (!content.isEmpty() || pageable.getOffset() == 0);
+            long total = lastPage
+                    ? pageable.getOffset() + content.size()
+                    : template.count(Query.of(query).skip(-1).limit(-1), entityClass());
 
             return new PageImpl<>(content, pageable, total);
         });
+    }
+
+    /** Só linhas ligadas a URLs do dono. Dono nulo não restringe. */
+    protected void restrictToUrlsOf(Query query, Long ownerId) {
+        if (ownerId == null) return;
+        List<Long> urls = template.findDistinct(Query.query(Criteria.where("userId").is(ownerId)), "_id", UrlEntity.class, Long.class);
+        query.addCriteria(new Criteria().andOperator(Criteria.where("urlId").in(urls)));
     }
 
     protected void applyBaseFilter(Query query, BaseFilter filter) {

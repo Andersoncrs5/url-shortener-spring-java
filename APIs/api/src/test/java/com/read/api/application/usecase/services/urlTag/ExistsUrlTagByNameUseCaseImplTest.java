@@ -24,11 +24,11 @@ class ExistsUrlTagByNameUseCaseImplTest extends BaseUseCaseTest {
 
         String name = "backend";
 
-        when(repository.existsByName(name))
+        when(repository.existsByName(name, null))
                 .thenReturn(true);
 
         Result<Boolean> result =
-                useCase.execute(name);
+                useCase.execute(name, null);
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isTrue();
@@ -37,7 +37,7 @@ class ExistsUrlTagByNameUseCaseImplTest extends BaseUseCaseTest {
         assertThat(result.getValue()).isTrue();
 
         verify(repository, times(1))
-                .existsByName(name);
+                .existsByName(name, null);
 
         verifyNoMoreInteractions(repository);
     }
@@ -47,11 +47,11 @@ class ExistsUrlTagByNameUseCaseImplTest extends BaseUseCaseTest {
 
         String name = "not-found";
 
-        when(repository.existsByName(name))
+        when(repository.existsByName(name, null))
                 .thenReturn(false);
 
         Result<Boolean> result =
-                useCase.execute(name);
+                useCase.execute(name, null);
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isTrue();
@@ -60,7 +60,7 @@ class ExistsUrlTagByNameUseCaseImplTest extends BaseUseCaseTest {
         assertThat(result.getValue()).isFalse();
 
         verify(repository, times(1))
-                .existsByName(name);
+                .existsByName(name, null);
 
         verifyNoMoreInteractions(repository);
     }
@@ -70,12 +70,12 @@ class ExistsUrlTagByNameUseCaseImplTest extends BaseUseCaseTest {
 
         String name = "java";
 
-        when(repository.existsByName(anyString()))
+        when(repository.existsByName(anyString(), isNull()))
                 .thenReturn(true);
 
-        useCase.execute(name);
+        useCase.execute(name, null);
 
-        verify(repository).existsByName(name);
+        verify(repository).existsByName(name, null);
         verifyNoMoreInteractions(repository);
     }
 }

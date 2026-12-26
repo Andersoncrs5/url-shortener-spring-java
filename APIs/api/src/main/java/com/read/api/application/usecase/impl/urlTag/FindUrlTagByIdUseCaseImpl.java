@@ -11,7 +11,6 @@ import io.github.resilience4j.retry.annotation.Retry;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.springframework.cache.annotation.Cacheable;
 
 @UseCase
 @RequiredArgsConstructor
@@ -22,7 +21,6 @@ public class FindUrlTagByIdUseCaseImpl implements FindUrlTagByIdUseCase {
     @Override
     @Retry(name = "read")
     @ResultTransaction(readOnly = true)
-    @Cacheable(value = "tag", key = "#id", unless = "!#result.isSuccess()")
     @ObservedMetric("url.tag.find.id")
     public Result<UrlTagModel> execute(Long id) {
         return repository.findById(id)

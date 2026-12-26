@@ -1,5 +1,7 @@
 package com.read.api.api.controller.urlRedirectRule;
 
+import com.read.api.application.security.ResourceAccess;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.read.api.api.controller.base.RestApiController;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.api.dto.urlRedirectRule.UrlRedirectRuleDTO;
@@ -22,13 +24,16 @@ public class UrlRedirectRuleController implements UrlRedirectRuleControllerDocs 
     FindAllFilterUrlRedirectRuleUseCase findAll;
     FindUrlRedirectRuleByIdUseCase findById;
     UrlRedirectRuleMapperController mapper;
+    ResourceAccess access;
 
     @Override
+    @PreAuthorize("isAuthenticated()")
     @RateLimited("read-low")
     public ResponseEntity<Page<UrlRedirectRuleDTO>> findAllFilter(
             UrlRedirectRuleFilter filter,
             UrlRedirectRulePageRequestDTO page
     ) {
+        filter.restrictTo(access.ownerScope());
         var result = findAll.execute(filter, page.toPageable());
 
         var items = result.map(mapper::toDTO);
@@ -38,6 +43,7 @@ public class UrlRedirectRuleController implements UrlRedirectRuleControllerDocs 
 
 
     @Override
+    @PreAuthorize("@access.redirectRule(#id)")
     @RateLimited("read-strong")
     public ResponseEntity<ResponseHTTP<UrlRedirectRuleDTO>> findById(Long id) {
         Result<UrlRedirectRuleModel> result = findById.execute(id);

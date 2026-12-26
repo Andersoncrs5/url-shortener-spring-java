@@ -1,5 +1,7 @@
 package com.read.api.api.controller.urlTag;
 
+import jakarta.validation.Valid;
+
 import com.read.api.api.controller.base.DefaultApiResponses;
 import com.read.api.api.controller.base.JwtProtected;
 import com.read.api.api.controller.base.swagger.classes.ResponseBooleanDTO;
@@ -40,7 +42,7 @@ public interface UrlTagControllerDocs {
     })
     ResponseEntity<Page<UrlTagDTO>> findAllFilter(
             @ParameterObject @ModelAttribute UrlTagFilter filter,
-            @ParameterObject @ModelAttribute UrlTagPageRequestDTO page
+            @ParameterObject @Valid @ModelAttribute UrlTagPageRequestDTO page
     );
 
     @GetMapping("/{id}")

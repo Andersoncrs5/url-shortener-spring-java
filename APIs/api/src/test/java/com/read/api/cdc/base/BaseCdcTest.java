@@ -3,7 +3,6 @@ package com.read.api.cdc.base;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.read.api.TestcontainersConfiguration;
 import com.read.api.domain.utils.SnowflakeIdGenerator;
-import com.read.api.infrastructure.kafka.producer.DlqProducer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -21,7 +20,6 @@ public class BaseCdcTest {
     @Autowired protected SnowflakeIdGenerator generator;
     @Autowired protected MongoTemplate template;
     @Autowired protected KafkaTemplate<String, Object> kafkaTemplate;
-    @Autowired protected DlqProducer producer;
     @Autowired protected ObjectMapper objectMapper;
 
 }

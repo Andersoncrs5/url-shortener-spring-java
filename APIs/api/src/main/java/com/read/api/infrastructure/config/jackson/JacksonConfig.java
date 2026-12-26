@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
-import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.fasterxml.jackson.databind.type.LogicalType;
@@ -32,8 +31,6 @@ public class JacksonConfig {
                 new ToStringSerializer()
         );
 
-        module.addDeserializer(Boolean.class, new Boolean01Deserializer());
-        module.addDeserializer(boolean.class, new Boolean01Deserializer());
 
         mapper.registerModule(module);
 

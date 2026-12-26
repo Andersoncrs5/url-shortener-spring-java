@@ -8,6 +8,12 @@ import java.util.Optional;
 
 public interface UserRepository extends BaseRepository<UserModel, Long, UserFilter> {
     Optional<UserModel> findByEmailIgnoreCase(String email);
+
+    void addRole(Long userId, String role);
+
+    void removeRole(Long userId, String role);
+
+    void dropRole(String role);
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByNameIgnoreCase(String name);
 }

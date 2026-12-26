@@ -93,6 +93,7 @@ public class UrlRedirectRuleRepositoryImpl
 
             applyBaseFilter(query, filter);
 
+            restrictToUrlsOf(query, filter.getOwnerId());
             QueryUtils.addEquals(query, "urlId", filter.getUrlId());
             QueryUtils.addLike(query, "countryCode", filter.getCountryCode());
             QueryUtils.addLike(query, "region", filter.getRegion());
@@ -159,5 +160,17 @@ public class UrlRedirectRuleRepositoryImpl
     @Retry(name = "database")
     public int deleteById(Long id) {
         return retryTranslator.execute(() -> super.deleteById(id));
+    }
+
+    @Override
+    @Retry(name = "database")
+    public List<UrlRedirectRuleModel> findAllByUrlId(Long urlId) {
+        return retryTranslator.execute(() -> repository.findAllByUrlIdAndActiveTrue(urlId).stream().map(mapper::toModel).toList());
+    }
+
+    @Override
+    @Retry(name = "database")
+    public long countByUrlId(Long urlId) {
+        return retryTranslator.execute(() -> repository.countByUrlId(urlId));
     }
 }

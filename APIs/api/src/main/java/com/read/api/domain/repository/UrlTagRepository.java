@@ -5,6 +5,7 @@ import com.read.api.domain.model.UrlTagModel;
 import com.read.api.domain.repository.base.BaseRepository;
 
 public interface UrlTagRepository extends BaseRepository<UrlTagModel, Long, UrlTagFilter> {
-    boolean existsByName(String name);
-    boolean existsBySlug(String slug);
+    /** Dono nulo procura em todos. */
+    boolean existsByName(String name, Long ownerId);
+    boolean existsBySlug(String slug, Long ownerId);
 }

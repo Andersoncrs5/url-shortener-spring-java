@@ -20,7 +20,7 @@ public class UrlRedirectRuleControllerTest extends BaseIntegrationTest {
     @Test
     void shouldFindAllUrlRedirectRule() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         createManyUrlRedirectRule(10);
 
@@ -56,7 +56,7 @@ public class UrlRedirectRuleControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnUrlRedirectRuleWhenFindById() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         UrlRedirectRuleModel rule = createUrlRedirectRule();
 
@@ -98,7 +98,7 @@ public class UrlRedirectRuleControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnNotFoundWhenFindById() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         MvcResult result =
                 mockMvc.perform(

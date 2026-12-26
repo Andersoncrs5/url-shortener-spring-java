@@ -15,6 +15,7 @@ import java.util.Set;
 @Getter
 @Setter
 @FieldDefaults(level = AccessLevel.PRIVATE)
+@org.springframework.data.mongodb.core.mapping.Document(collection = "urls")
 public class UrlEntity extends BaseEntity {
     Long userId;
     String shortCode;
@@ -27,6 +28,7 @@ public class UrlEntity extends BaseEntity {
     UrlAccessTypeEnum accessType;
     String passwordHash;
     Set<String> tags = new HashSet<>();
+    UrlMetricEntity metric = new UrlMetricEntity();
     boolean customAlias;
     LocalDateTime deletedAt;
     LocalDateTime expiresAt;

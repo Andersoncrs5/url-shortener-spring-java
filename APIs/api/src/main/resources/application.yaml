@@ -2,16 +2,12 @@ management:
   endpoints:
     web:
       exposure:
-        include: "health,info,prometheus,metrics"
-  tracing:
-    enabled: true
-    sampling:
-      probability: 1.0
-    propagation:
-      type: [w3c, b3]
-  otlp:
-    tracing:
-      endpoint: http://alloy:4318/v1/traces
+        include: "health,info,prometheus"
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
   metrics:
     distribution:
       percentiles-histogram:
@@ -19,8 +15,6 @@ management:
         "mongodb.driver.commands": true
         "cache.gets": true
         "resilience4j.circuitbreaker": true
-      percentiles:
-        "http.server.requests": 0.50, 0.90, 0.95, 0.99
     tags:
       application: ${spring.application.name}
 
@@ -28,10 +22,10 @@ spring:
   swagger-ui:
     customCssUrl: /swagger-ui/custom.css
 
+  mongodb:
+    uri: ${MONGODB_URI}
+
   data:
-    mongodb:
-      uri: mongodb://root:root@mongodb_read_api:27017/admin?authSource=admin&replicaSet=rs0
-      database: url_shortener
     redis:
       host: dragonfly
       port: 6379
@@ -42,17 +36,19 @@ spring:
   security:
     exp:
       token: 24
-      refresh: 444444
     jwt:
-      secret: 5438y43v734vb7t40yt7y7rft47r7tv43htf3ht40f7t430ft0ft3t4fh94t3r3653667586578784658467867846786667v
+      secret: ${JWT_SECRET}
   threads:
     virtual:
       enabled: true
 
   kafka:
     bootstrap-servers: redpanda:9092
+    properties:
+      # Tópico criado depois da subida é percebido em 30s, não em 5min.
+      metadata.max.age.ms: 30000
     consumer:
-      group-id: url-shortener-group
+      group-id: ${spring.application.name}
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -226,6 +222,10 @@ resilience4j:
 
   ratelimiter:
     instances:
+      redirect:
+        limit-for-period: 2000
+        limit-refresh-period: 1s
+        timeout-duration: 0
       read-low:
         limit-for-period: 100
         limit-refresh-period: 4s
@@ -241,21 +241,8 @@ resilience4j:
 
 logging:
   level:
-    org.springframework.boot.autoconfigure.mongo: DEBUG
-    org.springframework.data.mongodb: DEBUG
+    com.read.api: INFO
 
-  file:
-    name: /var/log/spring/app.log
-
-  logback:
-    rollingpolicy:
-      max-file-size: 10MB
-      total-size-cap: 100MB
-      max-history: 7
-
-  pattern:
-    console: "%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr([%X{traceId:-},%X{spanId:-}]){yellow} %clr(%-5level) %clr(%logger{36}){cyan} %clr(:-){faint} %msg%n"
-    file: "{\"timestamp\":\"%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX}\",\"traceId\":\"%X{traceId:-}\",\"spanId\":\"%X{spanId:-}\",\"level\":\"%level\",\"logger\":\"%logger\",\"message\":\"%replace(%msg){'\"', '\\\"'}%ex{full}\"}%n"
 app:
   http:
     cors:
@@ -272,3 +259,8 @@ app:
       allowed-headers:
         - "*"
       allow-credentials: true
+
+server:
+  port: 8080
+  # "native" atrás de um proxy confiável, para o IP do visitante vir do X-Forwarded-For.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}

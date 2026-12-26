@@ -21,7 +21,7 @@ public class UrlAccessRuleControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldFindAllUrlAccessRule() throws Exception {
-        String token = this.createUser();
+        String token = this.createAdmin();
         ArrayList<UrlAccessRuleModel> rules = this.createManyUrlAccessRule(10);
 
         MvcResult result = mockMvc.perform(get(this.URL)
@@ -37,7 +37,7 @@ public class UrlAccessRuleControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldReturnUrlAccessRuleWhenFindById() throws Exception {
-        String token = this.createUser();
+        String token = this.createAdmin();
         UrlAccessRuleModel rule = this.createUrlAccessRule();
 
         MvcResult result = mockMvc.perform(get(this.URL + "/" + rule.getId())
@@ -58,7 +58,7 @@ public class UrlAccessRuleControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldReturnNotFoundWhenFindById() throws Exception {
-        String token = this.createUser();
+        String token = this.createAdmin();
 
         MvcResult result = mockMvc.perform(get(this.URL + "/" + generator.nextId())
                         .header("Authorization", "Bearer " + token))
@@ -78,7 +78,7 @@ public class UrlAccessRuleControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnTrueWhenRuleExists() throws Exception {
 
-        String token = this.createUser();
+        String token = this.createAdmin();
 
         UrlAccessRuleModel rule =
                 this.createUrlAccessRule();
@@ -110,7 +110,7 @@ public class UrlAccessRuleControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnFalseWhenRuleDoesNotExist() throws Exception {
 
-        String token = this.createUser();
+        String token = this.createAdmin();
 
         MvcResult result = mockMvc.perform(
                         get(this.URL + "/exists")

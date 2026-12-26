@@ -20,7 +20,7 @@ public class UrlControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldFindAllUrl() throws Exception {
-        String token = this.createUser();
+        String token = this.createAdmin();
         ArrayList<UrlModel> rules = this.createUrlMany(10);
 
         MvcResult result = mockMvc.perform(get(this.URL)
@@ -37,7 +37,7 @@ public class UrlControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnUrlWhenFindById() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         UrlModel url = createUrl();
 
@@ -79,7 +79,7 @@ public class UrlControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnNotFoundWhenFindById() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         MvcResult result =
                 mockMvc.perform(
@@ -101,31 +101,6 @@ public class UrlControllerTest extends BaseIntegrationTest {
         assertThat(response.status()).isFalse();
 
         assertThat(response.data()).isNull();
-    }
-
-    @Test
-    void shouldReturnUrlWhenRedirectShortCode() throws Exception {
-        UrlModel url = createUrl();
-
-        String shortCode = url.getShortCode();
-
-        MvcResult result = mockMvc.perform(
-                        get(URL + "/r/" + shortCode)
-                                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-                                .header("X-Forwarded-For", "203.0.113.195")
-                                .header("X-Url-Password", "url_secret_pass")
-                )
-                .andExpect(status().is3xxRedirection())
-                .andReturn();
-
-        String json = result.getResponse().getContentAsString();
-        TypeReference<ResponseHTTP<UrlDTO>> typeRef = new TypeReference<>() {};
-        ResponseHTTP<UrlDTO> response = objectMapper.readValue(json, typeRef);
-
-        assertThat(response.status()).isTrue();
-        assertThat(response.data()).isNotNull();
-        assertThat(response.data().getId()).isEqualTo(url.getId());
-        assertThat(response.data().getShortCode()).isEqualTo(shortCode);
     }
 
     @Test

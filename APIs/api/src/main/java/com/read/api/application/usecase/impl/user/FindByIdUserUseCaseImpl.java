@@ -11,7 +11,6 @@ import io.github.resilience4j.retry.annotation.Retry;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.springframework.cache.annotation.Cacheable;
 
 @UseCase
 @RequiredArgsConstructor
@@ -23,7 +22,6 @@ public class FindByIdUserUseCaseImpl implements FindByIdUserUseCase {
     @Retry(name = "read")
     @ResultTransaction(readOnly = true)
     @ObservedMetric("user.find.id")
-    @Cacheable(value = "users", key = "#id")
     public Result<UserModel> execute(Long id) {
         var opt = repository.findById(id);
 

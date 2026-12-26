@@ -1,5 +1,6 @@
 package com.read.api.utils.metrics.observed;
 
+import com.read.api.utils.result.Result;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.LongTaskTimer;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -61,6 +62,11 @@ public class ObservedMetricAspect {
         try {
             Object result = joinPoint.proceed();
 
+            if (result instanceof Result<?> answer && answer.isFailure()) {
+                outcome = "rejected";
+                return result;
+            }
+
             Counter.builder(metricBase + ".success")
                     .description("Successful executions")
                     .tags("class", className, "method", methodName)
@@ -82,8 +88,6 @@ public class ObservedMetricAspect {
         } finally {
             Timer timer = Timer.builder(metricBase + ".duration")
                     .description(descriptionOrDefault(metric))
-                    .publishPercentileHistogram()
-                    .publishPercentiles(0.5, 0.95, 0.99)
                     .serviceLevelObjectives(SLOS)
                     .tags(
                             "class", className,

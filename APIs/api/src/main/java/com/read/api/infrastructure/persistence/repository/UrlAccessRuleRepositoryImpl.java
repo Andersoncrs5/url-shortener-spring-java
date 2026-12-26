@@ -20,7 +20,6 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -102,6 +101,7 @@ public class UrlAccessRuleRepositoryImpl
 
             applyBaseFilter(query, filter);
 
+            restrictToUrlsOf(query, filter.getOwnerId());
             QueryUtils.addEquals(query, "urlId", filter.getUrlId());
             QueryUtils.addEquals(query, "type", filter.getType());
             QueryUtils.addLike(query, "ruleValue", filter.getRuleValue());
@@ -129,7 +129,7 @@ public class UrlAccessRuleRepositoryImpl
     @Retry(name = "database")
     public List<UrlAccessRuleModel> findAllByUrlId(Long urlId) {
         return retryTranslator.execute(() -> repository
-                .findAllByUrlIdAndActiveTrueAndExpiresAtAfter(urlId, LocalDateTime.now())
+                .findAllByUrlIdAndActiveTrue(urlId)
                 .stream()
                 .map(mapper::toModel)
                 .toList());
@@ -139,5 +139,11 @@ public class UrlAccessRuleRepositoryImpl
     @Retry(name = "database")
     public boolean existsUnique(Long urlId, UrlAccessRuleTypeEnum type, String ruleValue) {
         return retryTranslator.execute(() -> repository.existsByUrlIdAndTypeAndRuleValue(urlId, type, ruleValue));
+    }
+
+    @Override
+    @Retry(name = "database")
+    public long countByUrlId(Long urlId) {
+        return retryTranslator.execute(() -> repository.countByUrlId(urlId));
     }
 }

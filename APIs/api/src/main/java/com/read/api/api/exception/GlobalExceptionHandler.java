@@ -1,5 +1,13 @@
 package com.read.api.api.exception;
 
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.ServletRequestBindingException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.domain.utils.ValidationErrorItem;
 import com.read.api.domain.utils.ValidationErrorResponse;
@@ -109,7 +117,7 @@ public class GlobalExceptionHandler {
                 .status(exception.getStatusCode())
                 .body(
                         ResponseHTTP.error(
-                                exception.getMessage()
+                                exception.getReason()
                         )
                 );
     }
@@ -175,6 +183,23 @@ public class GlobalExceptionHandler {
                                 exception.getMessage()
                         )
                 );
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ResponseHTTP<Void>> handleAccessDenied(AccessDeniedException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ResponseHTTP.error("Access denied"));
+    }
+
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class})
+    public ResponseEntity<ResponseHTTP<Void>> handleUnreadable(Exception exception) {
+        return ResponseEntity.badRequest().body(ResponseHTTP.error("Invalid request"));
+    }
+
+    /** Erros que o próprio Spring já classifica: parâmetro ausente, método não permitido, entre outros. */
+    @ExceptionHandler({ServletRequestBindingException.class, HttpRequestMethodNotSupportedException.class, HandlerMethodValidationException.class})
+    public ResponseEntity<ResponseHTTP<Void>> handleSpring(Exception exception) {
+        var status = ((ErrorResponse) exception).getStatusCode();
+        return ResponseEntity.status(status).body(ResponseHTTP.error(((ErrorResponse) exception).getBody().getDetail()));
     }
 
     @ExceptionHandler(

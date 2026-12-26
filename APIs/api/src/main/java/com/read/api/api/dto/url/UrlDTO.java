@@ -44,8 +44,11 @@ public class UrlDTO extends BaseDTO {
     @Schema(description = "The specific security privacy lookup behavior configuration rule applied to this link", example = "PROTECTED")
     UrlAccessTypeEnum accessType;
 
-    @Schema(description = "The secure algorithmic hash token verification payload string if access type requires passwords", example = "$2a$12$L7pY...", nullable = true)
-    String passwordHash;
+    @Schema(description = "Whether the link asks for a password", example = "true")
+    boolean passwordProtected;
+
+    @Schema(description = "Names of the tags linked to the URL")
+    java.util.Set<String> tags;
 
     @Schema(description = "A boolean flag indicating if the shortCode token string was generated as a custom client user alias override", example = "true")
     boolean customAlias;

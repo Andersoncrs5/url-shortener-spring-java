@@ -52,6 +52,7 @@ public class DeadLetterEventModel extends BaseModel {
         model.retryCount = 0;
         model.maxRetries = maxRetries;
         model.status = DeadLetterStatus.PENDING;
+        model.nextRetryAt = LocalDateTime.now().plusSeconds(30);
 
         return model;
     }

@@ -1,5 +1,6 @@
 package com.read.api.infrastructure.persistence.repository;
 
+import org.springframework.data.mongodb.core.query.Criteria;
 import com.read.api.api.dto.tag.UrlTagFilter;
 import com.read.api.domain.model.UrlTagModel;
 import com.read.api.domain.repository.UrlTagRepository;
@@ -57,14 +58,14 @@ public class UrlTagRepositoryImpl
 
     @Override
     @Retry(name = "database")
-    public boolean existsByName(String name) {
-        return retryTranslator.execute(() -> repository.existsByName(name));
+    public boolean existsByName(String name, Long ownerId) {
+        return retryTranslator.execute(() -> exists("name", name, ownerId));
     }
 
     @Override
     @Retry(name = "database")
-    public boolean existsBySlug(String slug) {
-        return retryTranslator.execute(() -> repository.existsBySlug(slug));
+    public boolean existsBySlug(String slug, Long ownerId) {
+        return retryTranslator.execute(() -> exists("slug", slug, ownerId));
     }
 
     @Override
@@ -107,5 +108,11 @@ public class UrlTagRepositoryImpl
 
             return toPage(query, pageable);
         });
+    }
+
+    private boolean exists(String field, String value, Long ownerId) {
+        Query query = Query.query(Criteria.where(field).is(value));
+        QueryUtils.addEquals(query, "userId", ownerId);
+        return template.exists(query, entityClass());
     }
 }

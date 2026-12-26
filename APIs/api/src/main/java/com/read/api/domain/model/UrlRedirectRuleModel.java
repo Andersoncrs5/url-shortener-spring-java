@@ -35,4 +35,8 @@ public class UrlRedirectRuleModel extends BaseModel {
 
     LocalDateTime startAt;
     LocalDateTime endAt;
+
+    public boolean isWithinPeriod(LocalDateTime now) {
+        return (startAt == null || !now.isBefore(startAt)) && (endAt == null || !now.isAfter(endAt));
+    }
 }

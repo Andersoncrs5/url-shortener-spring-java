@@ -20,4 +20,9 @@ public class UserModel extends BaseModel {
     ArrayList<String> roles = new ArrayList<>();
     LocalDateTime lastLoginAt;
     LocalDateTime blockedAt;
+
+    /** {@code blockedAt} guarda até quando vale o bloqueio. */
+    public boolean isBlocked(LocalDateTime now) {
+        return blockedAt != null && blockedAt.isAfter(now);
+    }
 }

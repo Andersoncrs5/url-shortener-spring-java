@@ -1,5 +1,8 @@
 package com.read.api.infrastructure.persistence.repository;
 
+import java.util.Set;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Update;
 import com.read.api.api.dto.user.UserFilter;
 import com.read.api.domain.model.UserModel;
 import com.read.api.domain.repository.UserRepository;
@@ -105,6 +108,8 @@ public class UserRepositoryImpl
             QueryUtils.addLike(query, "name", filter.getName());
             QueryUtils.addLike(query, "email", filter.getEmail());
             QueryUtils.addEquals(query, "active", filter.getActive());
+            QueryUtils.addEquals(query, "roles", filter.getRole());
+            QueryUtils.addSearch(query, filter.getSearch(), "name", "email");
 
             return toPage(query, pageable);
         });
@@ -127,5 +132,35 @@ public class UserRepositoryImpl
     @Retry(name = "database")
     public boolean existsByNameIgnoreCase(String name) {
         return retryTranslator.execute(() -> this.repository.existsByNameIgnoreCase(name));
+    }
+
+    /** Papéis chegam por outra tabela. */
+    @Override
+    protected Set<String> localFields() {
+        return Set.of("roles");
+    }
+
+    @Override
+    @Retry(name = "database")
+    public void addRole(Long userId, String role) {
+        retryTranslator.execute(() -> {
+            template.upsert(Query.query(Criteria.where("_id").is(userId)), new Update().addToSet("roles", role), UserEntity.class);
+        });
+    }
+
+    @Override
+    @Retry(name = "database")
+    public void removeRole(Long userId, String role) {
+        retryTranslator.execute(() -> {
+            template.updateFirst(Query.query(Criteria.where("_id").is(userId)), new Update().pull("roles", role), UserEntity.class);
+        });
+    }
+
+    @Override
+    @Retry(name = "database")
+    public void dropRole(String role) {
+        retryTranslator.execute(() -> {
+            template.updateMulti(Query.query(Criteria.where("roles").is(role)), new Update().pull("roles", role), UserEntity.class);
+        });
     }
 }

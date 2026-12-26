@@ -36,4 +36,13 @@ public class UrlAccessRuleFilter extends BaseFilter {
 
     @Schema(description = "Ending date time range boundary filtering rules set to terminate before a precise moment", example = "2026-07-02T23:59:59")
     LocalDateTime expiresAtBefore;
+
+    /** Preenchido pelo servidor. Sem setter, para não ser aceito como parâmetro da requisição. */
+    @Setter(AccessLevel.NONE)
+    @Schema(hidden = true)
+    Long ownerId;
+
+    public void restrictTo(Long ownerId) {
+        this.ownerId = ownerId;
+    }
 }

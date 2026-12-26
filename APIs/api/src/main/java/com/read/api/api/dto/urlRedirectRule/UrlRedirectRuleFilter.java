@@ -63,4 +63,13 @@ public class UrlRedirectRuleFilter extends BaseFilter {
 
     @Schema(description = "Ending date range filter threshold capturing rules scheduled to expire before a specific timestamp window", example = "2026-07-02T23:59:59")
     LocalDateTime endAtBefore;
+
+    /** Preenchido pelo servidor. Sem setter, para não ser aceito como parâmetro da requisição. */
+    @Setter(AccessLevel.NONE)
+    @Schema(hidden = true)
+    Long ownerId;
+
+    public void restrictTo(Long ownerId) {
+        this.ownerId = ownerId;
+    }
 }

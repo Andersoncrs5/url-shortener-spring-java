@@ -10,7 +10,6 @@ import io.github.resilience4j.retry.annotation.Retry;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.springframework.cache.annotation.CacheEvict;
 
 @UseCase
 @RequiredArgsConstructor
@@ -21,7 +20,6 @@ public class DeleteByIdUserUseCaseImpl implements DeleteByIdUserUseCase {
     @Override
     @ResultTransaction
     @Retry(name = "delete")
-    @CacheEvict(value = "users", key = "#id")
     @ObservedMetric("user.delete.id")
     public Result<Void> execute(Long id) {
         int deleted = repository.deleteById(id);

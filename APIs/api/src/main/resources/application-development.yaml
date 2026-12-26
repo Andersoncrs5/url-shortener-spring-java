@@ -1,0 +1,16 @@
+# Uso local, com a infraestrutura do Ops/docker publicada em localhost.
+spring:
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/url_shortener?directConnection=true}
+  data:
+    redis:
+      host: localhost
+  kafka:
+    bootstrap-servers: localhost:9092
+  security:
+    jwt:
+      secret: ${JWT_SECRET:development-only-secret-do-not-use-in-any-shared-environment}
+
+logging:
+  level:
+    com.read.api: DEBUG

@@ -1,5 +1,7 @@
 package com.read.api.api.controller.deadLetterEvent;
 
+import com.read.api.api.controller.base.RequireAdmin;
+import com.read.api.application.usecase.interfaces.deadLetterEvent.RetryDeadLetterEventUseCase;
 import com.read.api.api.controller.base.RestApiController;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.api.dto.deadLetterEvent.DeadLetterEventDTO;
@@ -23,8 +25,10 @@ public class DeadLetterEventController implements DeadLetterEventControllerDocs 
     DeadLetterEventMapperController mapper;
     FindAllDeadLetterEventUseCase findAll;
     FindDeadLetterEventByIdUseCase findById;
+    RetryDeadLetterEventUseCase retry;
 
     @Override
+    @RequireAdmin
     @RateLimited("read-low")
     public ResponseEntity<Page<DeadLetterEventDTO>> findAllFilter(
             DeadLetterEventFilter filter,
@@ -38,6 +42,7 @@ public class DeadLetterEventController implements DeadLetterEventControllerDocs 
     }
 
     @Override
+    @RequireAdmin
     @RateLimited("read-strong")
     public ResponseEntity<ResponseHTTP<DeadLetterEventDTO>> findById(Long id) {
         Result<DeadLetterEventModel> result = findById.execute(id);
@@ -57,4 +62,15 @@ public class DeadLetterEventController implements DeadLetterEventControllerDocs 
                 );
     }
 
+
+    @Override
+    @RequireAdmin
+    @RateLimited("read-low")
+    public ResponseEntity<ResponseHTTP<Void>> retry(Long id) {
+        Result<Void> result = retry.execute(id);
+        if (result.isFailure()) {
+            return ResponseEntity.status(result.getStatusCode()).body(ResponseHTTP.error(result.getMessage()));
+        }
+        return ResponseEntity.ok(ResponseHTTP.success(null, "Dead Letter Event applied"));
+    }
 }
