@@ -51,5 +51,8 @@ management:
       # E-mail fora do ar atrasa os avisos, mas não justifica reiniciar o serviço.
       enabled: false
   metrics:
+    distribution:
+      percentiles-histogram:
+        "cdc.lag": true
     tags:
       application: ${spring.application.name}

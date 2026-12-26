@@ -35,7 +35,7 @@ public class ObservedMetricAspect {
 
     private final MeterRegistry meterRegistry;
 
-    @Around("@annotation(observedMetric)")
+    @Around("@annotation(metric)")
     public Object observe(
             ProceedingJoinPoint joinPoint,
             ObservedMetric metric

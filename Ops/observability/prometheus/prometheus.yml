@@ -40,7 +40,8 @@ scrape_configs:
 
   - job_name: jenkins
     metrics_path: /prometheus/
-    static_configs: [{ targets: ["jenkins:8080"] }]
+    # Pelo nome na rede: sem o perfil ci não há alvo, em vez de um alvo fora do ar.
+    dns_sd_configs: [{ names: [jenkins], type: A, port: 8080 }]
 
   - job_name: prometheus
     static_configs: [{ targets: ["localhost:9090"] }]

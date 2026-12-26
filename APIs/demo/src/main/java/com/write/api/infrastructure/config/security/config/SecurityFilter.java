@@ -65,7 +65,6 @@ public class SecurityFilter extends OncePerRequestFilter {
             );
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
-            log.info("User '{}' authenticated successfully.", email);
 
             filterChain.doFilter(request, response);
 

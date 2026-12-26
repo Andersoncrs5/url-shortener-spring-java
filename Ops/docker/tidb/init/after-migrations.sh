@@ -4,15 +4,9 @@ set -eu
 export MYSQL_PWD="$TIDB_ROOT_PASSWORD"
 sql() { mysql -h tidb-server -P 4000 -u root -N -s -e "$1"; }
 
-# Só as tabelas dos painéis de negócio. users, urls, url_access_rule e api_keys guardam hash de senha ou de chave.
-sql "GRANT SELECT ON url_shortener.outbox_events TO 'grafana'@'%';
-     GRANT SELECT ON url_shortener_notify.notifications TO 'grafana'@'%';
-     CREATE OR REPLACE SQL SECURITY DEFINER VIEW url_shortener.report_urls AS
-       SELECT id, user_id, status, access_type, domain, created_at FROM url_shortener.urls;
-     CREATE OR REPLACE SQL SECURITY DEFINER VIEW url_shortener.report_users AS
-       SELECT id, active, email_verified, created_at FROM url_shortener.users;
-     GRANT SELECT ON url_shortener.report_urls TO 'grafana'@'%';
-     GRANT SELECT ON url_shortener.report_users TO 'grafana'@'%';"
+# Só as colunas dos painéis de negócio: as mesmas tabelas guardam hash de senha e dados pessoais.
+sql "GRANT SELECT (id, status, access_type, created_at) ON url_shortener.urls TO 'grafana'@'%';
+     GRANT SELECT (id, active, created_at) ON url_shortener.users TO 'grafana'@'%';"
 
 echo "Aguardando o TiFlash..."
 until [ "$(sql "SELECT COUNT(*) FROM information_schema.cluster_info WHERE type = 'tiflash'")" -gt 0 ]; do sleep 2; done

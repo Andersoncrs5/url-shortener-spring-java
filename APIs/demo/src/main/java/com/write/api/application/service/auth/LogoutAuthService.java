@@ -31,7 +31,7 @@ public class LogoutAuthService implements LogoutAuthUseCase {
         user.setRefreshToken(null);
 
         UserModel saved = this.repository.save(user);
-        log.info("User {} make logout", user.getEmail());
+        log.info("User {} logged out", user.getId());
         return Result.success(saved);
     }
 }

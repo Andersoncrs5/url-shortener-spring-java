@@ -1,27 +1,73 @@
 apiVersion: 1
 
+# Um Grafana que já rodou pode ter estas fontes com outro uid, e aí não sobe. São recriadas a cada início.
+deleteDatasources:
+  - { name: Prometheus, orgId: 1 }
+  - { name: Loki, orgId: 1 }
+  - { name: Tempo, orgId: 1 }
+  - { name: TiDB, orgId: 1 }
+
 datasources:
-  # 1. Configuração do Prometheus
   - name: Prometheus
+    uid: prometheus
     type: prometheus
     access: proxy
     url: http://prometheus:9090
     isDefault: true
     jsonData:
+      timeInterval: 15s
       httpMethod: POST
+      exemplarTraceIdDestinations:
+        - { name: traceID, datasourceUid: tempo }
 
-  # 2. Configuração do Loki
   - name: Loki
+    uid: loki
     type: loki
     access: proxy
     url: http://loki:3100
+    jsonData:
+      derivedFields:
+        # Da linha de log para o trace da mesma requisição.
+        - name: Trace
+          matcherType: label
+          matcherRegex: trace_id
+          datasourceUid: tempo
+          url: $${__value.raw}
 
-  # 3. Configuração do Tempo (Traces)
   - name: Tempo
+    uid: tempo
     type: tempo
     access: proxy
     url: http://tempo:3200
     jsonData:
-      # Isola o mapeamento para facilitar pular do Log/Métrica direto pro Trace
-      lokiSearch:
-        datasourceUid: 'Loki'
+      serviceMap: { datasourceUid: prometheus }
+      nodeGraph: { enabled: true }
+      # Do trace para os logs da mesma requisição.
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: -5m
+        spanEndTimeShift: 5m
+        filterByTraceID: true
+        tags:
+          - { key: service.name, value: service_name }
+      tracesToMetrics:
+        datasourceUid: prometheus
+        tags:
+          - { key: service.name, value: job }
+        queries:
+          - { name: Requisições por segundo, query: "sum(rate(http_server_requests_seconds_count{$$__tags}[5m]))" }
+
+  # Usuário só de leitura, com acesso apenas às colunas que os painéis usam.
+  - name: TiDB
+    uid: tidb
+    type: mysql
+    access: proxy
+    url: tidb-server:4000
+    user: grafana
+    jsonData:
+      database: url_shortener
+      maxOpenConns: 5
+      maxIdleConns: 2
+      connMaxLifetime: 14400
+    secureJsonData:
+      password: $TIDB_GRAFANA_PASSWORD

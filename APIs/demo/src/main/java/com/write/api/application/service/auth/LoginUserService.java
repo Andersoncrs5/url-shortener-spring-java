@@ -43,7 +43,8 @@ public class LoginUserService implements LoginUserUseCase {
     @ResultTransaction(rollbackOnFailure = false)
     @TrackExecutionTime("auth.login")
     public Result<AuthTokenResponseDTO> login(LoginUserDTO dto) {
-        UserModel user = repository.findByEmailIgnoreCase(dto.email()).orElse(null);
+        // Um login por vez para o mesmo usuário: tentativas em paralelo não podem escapar do contador de falhas.
+        UserModel user = repository.findByEmailForUpdate(dto.email()).orElse(null);
 
         if (user == null) {
             return Result.failure(401, "Access denied");
@@ -146,7 +147,7 @@ public class LoginUserService implements LoginUserUseCase {
             );
         }
 
-        log.info("User {} make login", user.getEmail());
+        log.info("User {} logged in", user.getId());
         return Result.success(tokens);
     }
 

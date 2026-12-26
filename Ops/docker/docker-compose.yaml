@@ -170,7 +170,7 @@ services:
       - tiflash_data:/data
       - ./tidb/flash:/etc/tiflash:ro
     depends_on: { tidb-server: { condition: service_healthy } }
-    mem_limit: 2g
+    mem_limit: 2560m
 
   ticdc:
     <<: *defaults

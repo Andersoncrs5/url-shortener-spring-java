@@ -33,12 +33,10 @@ public class CreateUserService implements CreateUserUseCase {
     @TrackExecutionTime("user.create")
     public Result<UserModel> create(UserModel user) {
 
-        log.info("Starting user creation. email={}", user.getEmail());
 
         try {
             user.setPasswordHash(passwordEncoder.encode(user.getPasswordHash()));
 
-            log.debug("Password encoded successfully. email={}", user.getEmail());
 
             UserModel created = repository.insert(user);
 

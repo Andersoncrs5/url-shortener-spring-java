@@ -121,6 +121,19 @@ public class JooqUserRepository extends JooqRepository implements IUserRepositor
 
     @Override
     @Retry(name = "database")
+    public Optional<UserModel> findByEmailForUpdate(String email) {
+        // Trava pelo id: a busca por e-mail ignora maiúsculas, não usa índice e travaria a tabela inteira.
+        return findByEmailIgnoreCase(email).flatMap(user -> execute(() ->
+                dsl.selectFrom(USERS)
+                        .where(USERS.ID.eq(user.getId()))
+                        .forUpdate()
+                        .fetchOptional()
+                        .map(mapper::toDomain)
+        ));
+    }
+
+    @Override
+    @Retry(name = "database")
     public Optional<UserModel> findById(Long id) {
         return execute(() ->
                 dsl.selectFrom(USERS)

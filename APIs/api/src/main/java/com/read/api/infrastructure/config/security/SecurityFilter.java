@@ -6,7 +6,6 @@ import com.read.api.infrastructure.config.security.classes.UserPrincipal;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.http.HttpStatus;
 
-import com.read.api.utils.metrics.observed.ObservedMetric;
 import com.read.api.utils.result.Result;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -35,7 +34,6 @@ public class SecurityFilter extends OncePerRequestFilter {
     ObjectMapper mapper;
 
     @Override
-    @ObservedMetric("security.filter.do.filter.internal")
     protected void doFilterInternal(
             HttpServletRequest request,
             HttpServletResponse response,

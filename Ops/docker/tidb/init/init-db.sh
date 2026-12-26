@@ -24,7 +24,7 @@ CREATE USER IF NOT EXISTS 'notify_api'@'%';
 ALTER USER 'notify_api'@'%' IDENTIFIED BY '$TIDB_NOTIFY_PASSWORD';
 GRANT ALL PRIVILEGES ON url_shortener_notify.* TO 'notify_api'@'%';
 
--- O Grafana só lê, e nunca as tabelas com senha ou chave: ver after-migrations.sh.
+-- O Grafana só lê as colunas liberadas em after-migrations.sh.
 CREATE USER IF NOT EXISTS 'grafana'@'%';
 ALTER USER 'grafana'@'%' IDENTIFIED BY '$TIDB_GRAFANA_PASSWORD';
 

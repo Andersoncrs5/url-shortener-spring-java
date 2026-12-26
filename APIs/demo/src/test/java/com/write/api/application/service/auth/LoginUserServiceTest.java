@@ -70,7 +70,7 @@ class LoginUserServiceTest {
 
     @Test
     void shouldFailBecauseUserNotFound() {
-        when(repository.findByEmailIgnoreCase(user.getEmail()))
+        when(repository.findByEmailForUpdate(user.getEmail()))
                 .thenReturn(Optional.empty());
 
         Result<AuthTokenResponseDTO> result = service.login(dto);
@@ -80,7 +80,7 @@ class LoginUserServiceTest {
         assertThat(result.getErrors()).containsExactly("Access denied");
         assertThat(result.getValue()).isNull();
 
-        verify(repository).findByEmailIgnoreCase(user.getEmail());
+        verify(repository).findByEmailForUpdate(user.getEmail());
         verifyNoInteractions(passwordEncoder, tokenService, outbox);
         verifyNoMoreInteractions(repository);
     }
@@ -93,7 +93,7 @@ class LoginUserServiceTest {
         blocked.setEmail("blocked@test.com");
         blocked.setBlockedAt(LocalDateTime.now().plusHours(1));
 
-        when(repository.findByEmailIgnoreCase(user.getEmail()))
+        when(repository.findByEmailForUpdate(user.getEmail()))
                 .thenReturn(Optional.of(blocked));
 
         Result<AuthTokenResponseDTO> result = service.login(dto);
@@ -103,14 +103,14 @@ class LoginUserServiceTest {
         assertThat(result.getErrors()).containsExactly("User blocked");
         assertThat(result.getValue()).isNull();
 
-        verify(repository).findByEmailIgnoreCase(user.getEmail());
+        verify(repository).findByEmailForUpdate(user.getEmail());
         verifyNoInteractions(passwordEncoder, tokenService, outbox);
         verifyNoMoreInteractions(repository);
     }
 
     @Test
     void shouldFailBecausePasswordIsWrongAndEmitLoginFailedEvent() {
-        when(repository.findByEmailIgnoreCase(user.getEmail()))
+        when(repository.findByEmailForUpdate(user.getEmail()))
                 .thenReturn(Optional.of(user));
 
         when(passwordEncoder.matches(dto.password(), user.getPasswordHash()))
@@ -132,7 +132,7 @@ class LoginUserServiceTest {
                 ArgumentCaptor.forClass(CreateOutboxEventCommand.class);
 
         InOrder order = inOrder(repository, passwordEncoder, outbox);
-        order.verify(repository).findByEmailIgnoreCase(user.getEmail());
+        order.verify(repository).findByEmailForUpdate(user.getEmail());
         order.verify(passwordEncoder).matches(dto.password(), user.getPasswordHash());
         order.verify(outbox).execute(captor.capture());
         order.verify(repository).save(user);
@@ -157,7 +157,7 @@ class LoginUserServiceTest {
     void shouldBlockUserAfterThreeFailedAttemptsAndEmitBlockedEvent() {
         user.setAttemptsLoginFailed(2);
 
-        when(repository.findByEmailIgnoreCase(user.getEmail()))
+        when(repository.findByEmailForUpdate(user.getEmail()))
                 .thenReturn(Optional.of(user));
 
         when(passwordEncoder.matches(dto.password(), user.getPasswordHash()))
@@ -179,7 +179,7 @@ class LoginUserServiceTest {
                 ArgumentCaptor.forClass(CreateOutboxEventCommand.class);
 
         InOrder order = inOrder(repository, passwordEncoder, outbox);
-        order.verify(repository).findByEmailIgnoreCase(user.getEmail());
+        order.verify(repository).findByEmailForUpdate(user.getEmail());
         order.verify(passwordEncoder).matches(dto.password(), user.getPasswordHash());
         order.verify(outbox).execute(captor.capture());
         order.verify(repository).save(user);
@@ -201,7 +201,7 @@ class LoginUserServiceTest {
 
     @Test
     void shouldLoginSuccessfullyAndEmitSuccessEvent() {
-        when(repository.findByEmailIgnoreCase(user.getEmail()))
+        when(repository.findByEmailForUpdate(user.getEmail()))
                 .thenReturn(Optional.of(user));
 
         when(passwordEncoder.matches(dto.password(), user.getPasswordHash()))
@@ -230,7 +230,7 @@ class LoginUserServiceTest {
                 ArgumentCaptor.forClass(CreateOutboxEventCommand.class);
 
         InOrder order = inOrder(repository, passwordEncoder, tokenService, outbox);
-        order.verify(repository).findByEmailIgnoreCase(user.getEmail());
+        order.verify(repository).findByEmailForUpdate(user.getEmail());
         order.verify(passwordEncoder).matches(dto.password(), user.getPasswordHash());
         order.verify(tokenService).createTokens(user);
         order.verify(repository).save(user);
@@ -252,7 +252,7 @@ class LoginUserServiceTest {
 
     @Test
     void shouldFailWhenOutboxFailsDuringWrongPassword() {
-        when(repository.findByEmailIgnoreCase(user.getEmail()))
+        when(repository.findByEmailForUpdate(user.getEmail()))
                 .thenReturn(Optional.of(user));
 
         when(passwordEncoder.matches(dto.password(), user.getPasswordHash()))
@@ -268,7 +268,7 @@ class LoginUserServiceTest {
         assertThat(result.getErrors()).containsExactly("Outbox error");
         assertThat(result.getValue()).isNull();
 
-        verify(repository).findByEmailIgnoreCase(user.getEmail());
+        verify(repository).findByEmailForUpdate(user.getEmail());
         verify(passwordEncoder).matches(dto.password(), user.getPasswordHash());
         verify(outbox).execute(any(CreateOutboxEventCommand.class));
         verify(repository, never()).save(any());

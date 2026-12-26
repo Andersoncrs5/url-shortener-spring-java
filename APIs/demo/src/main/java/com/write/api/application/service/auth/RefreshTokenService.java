@@ -49,7 +49,7 @@ public class RefreshTokenService implements RefreshTokenUseCase {
         user.setRefreshToken(TokenHasher.sha256(tokens.refreshToken()));
         repository.save(user);
 
-        log.info("User {} make refresh token", user.getEmail());
+        log.info("User {} refreshed the session", user.getId());
         return Result.success(tokens);
     }
 

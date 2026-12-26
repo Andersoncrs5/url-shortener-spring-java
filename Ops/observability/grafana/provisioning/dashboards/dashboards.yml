@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: url-shortener
+    folder: URL Shortener
+    type: file
+    # Os painéis vêm dos arquivos: edite build.py e gere de novo.
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards

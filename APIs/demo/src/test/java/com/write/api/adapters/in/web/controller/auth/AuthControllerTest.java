@@ -1,5 +1,12 @@
 package com.write.api.adapters.in.web.controller.auth;
 
+import java.util.concurrent.Future;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Callable;
+import java.util.Collections;
+import java.util.ArrayList;
+import java.util.List;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.write.api.adapters.in.web.controller.BaseControllerTest;
 import com.write.api.adapters.in.web.controller.util.classes.UserTest;
@@ -158,6 +165,38 @@ public class AuthControllerTest extends BaseControllerTest {
         assertThat(response.message()).isNotBlank();
         assertThat(response.traceId()).isNotBlank().isEqualTo(key.toString());
         assertThat(response.data()).isNull();
+    }
+
+    @Test
+    void shouldCountParallelWrongPasswordsAndBlock() throws Exception {
+        UserTest user = this.helper.createNewUser();
+
+        List<Integer> statuses = loginInParallel(user.dto().email(), "Senha-errada-123", 5);
+
+        assertThat(statuses).containsOnly(401, 423).contains(423);
+        assertThat(loginInParallel(user.dto().email(), user.dto().password(), 1)).containsExactly(423);
+    }
+
+    @Test
+    void shouldAcceptParallelLogins() throws Exception {
+        UserTest user = this.helper.createNewUser();
+
+        assertThat(loginInParallel(user.dto().email(), user.dto().password(), 5)).containsOnly(200);
+    }
+
+    private List<Integer> loginInParallel(String email, String password, int times) throws Exception {
+        String body = objectMapper.writeValueAsString(new LoginUserDTO(email, password));
+        Callable<Integer> login = () -> mockMvc.perform(post("/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Idempotency-Key", UUID.randomUUID().toString())
+                        .content(body))
+                .andReturn().getResponse().getStatus();
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(times)) {
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> result : pool.invokeAll(Collections.nCopies(times, login))) statuses.add(result.get());
+            return statuses;
+        }
     }
 
     @Test

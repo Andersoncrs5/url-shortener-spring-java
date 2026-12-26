@@ -1,0 +1,785 @@
+{
+ "apiVersion": 1,
+ "groups": [
+  {
+   "orgId": 1,
+   "name": "Serviços",
+   "folder": "Alertas",
+   "interval": "1m",
+   "rules": [
+    {
+     "uid": "api-down",
+     "title": "Serviço fora do ar",
+     "condition": "B",
+     "for": "2m",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "critical"
+     },
+     "annotations": {
+      "summary": "{{ $$labels.job }} não responde há 2 minutos.",
+      "painel": "/d/overview"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "sum by (job) (up{job=~\"write-api|read-api|notify-api\"}) or on (job) (label_replace(vector(0), \"job\", \"write-api\", \"\", \"\") or label_replace(vector(0), \"job\", \"read-api\", \"\", \"\") or label_replace(vector(0), \"job\", \"notify-api\", \"\", \"\"))",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "lt",
+           "params": [
+            1
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "api-errors",
+     "title": "Muitos erros do servidor",
+     "condition": "B",
+     "for": "5m",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "critical"
+     },
+     "annotations": {
+      "summary": "{{ $$labels.job }}: {{ printf \"%.1f\" $$values.A.Value }}% das respostas são erro.",
+      "painel": "/d/overview"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "100 * sum by (job) (rate(http_server_requests_seconds_count{job=~\"write-api|read-api|notify-api\",status=~\"5..\"}[5m])) / sum by (job) (rate(http_server_requests_seconds_count{job=~\"write-api|read-api|notify-api\"}[5m]))",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            5
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "api-slow",
+     "title": "Respostas lentas",
+     "condition": "B",
+     "for": "10m",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "{{ $$labels.job }}: p95 de {{ printf \"%.2f\" $$values.A.Value }} s.",
+      "painel": "/d/overview"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "histogram_quantile(0.95, sum by (job, le) (rate(http_server_requests_seconds_bucket{job=~\"write-api|read-api|notify-api\"}[5m])))",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            1
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "outbox-stuck",
+     "title": "Eventos parados na outbox",
+     "condition": "B",
+     "for": "10m",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "{{ $$values.A.Value }} eventos sem envio há 10 minutos.",
+      "painel": "/d/write-api"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "sum(outbox_events{status!~\"SENT|PUBLISHED\"})",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            0
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "email-failing",
+     "title": "E-mails falhando",
+     "condition": "B",
+     "for": "0s",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "Falha no envio de e-mail nos últimos 10 minutos.",
+      "painel": "/d/notify-api"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "sum(increase(notifications_emails_total{outcome=\"failed\"}[10m]))",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            0
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "orgId": 1,
+   "name": "Dados",
+   "folder": "Alertas",
+   "interval": "1m",
+   "rules": [
+    {
+     "uid": "cdc-lag",
+     "title": "Cópia para a leitura atrasada",
+     "condition": "B",
+     "for": "5m",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "critical"
+     },
+     "annotations": {
+      "summary": "{{ $$labels.changefeed }} está {{ printf \"%.0f\" $$values.A.Value }} s atrás.",
+      "painel": "/d/ticdc"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "max by (changefeed) (ticdc_owner_checkpoint_ts_lag)",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            60
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "cdc-stopped",
+     "title": "Cópia para a leitura parada",
+     "condition": "B",
+     "for": "2m",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "critical"
+     },
+     "annotations": {
+      "summary": "{{ $$labels.changefeed }} saiu do estado normal.",
+      "painel": "/d/ticdc"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "max by (changefeed) (ticdc_owner_status)",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            0
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "kafka-lag",
+     "title": "Consumidor atrasado",
+     "condition": "B",
+     "for": "5m",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "{{ $$labels.group_id }} tem {{ $$values.A.Value }} mensagens esperando.",
+      "painel": "/d/kafka"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "sum by (group_id) (kminion_kafka_consumer_group_topic_lag)",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            1000
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "dead-letters",
+     "title": "Mensagem na DLQ",
+     "condition": "B",
+     "for": "0s",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "Chegou mensagem em {{ $$labels.topic_name }}.",
+      "painel": "/d/kafka"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "sum by (topic_name) (increase(kminion_kafka_topic_high_water_mark_sum{topic_name=~\".*dlq\"}[10m]))",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            0
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "mongo-primary",
+     "title": "MongoDB sem principal",
+     "condition": "B",
+     "for": "2m",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "critical"
+     },
+     "annotations": {
+      "summary": "Nenhum membro aceita gravação.",
+      "painel": "/d/mongodb"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "count(mongodb_ss_uptime{rs_state=\"1\"}) or vector(0)",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "lt",
+           "params": [
+            1
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "infra-down",
+     "title": "Componente fora do ar",
+     "condition": "B",
+     "for": "3m",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "critical"
+     },
+     "annotations": {
+      "summary": "{{ $$labels.job }} não responde às coletas.",
+      "painel": "/d/observability"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "min by (job) (up{job!~\"write-api|read-api|notify-api|jenkins\"})",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "lt",
+           "params": [
+            1
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "orgId": 1,
+   "name": "Recursos",
+   "folder": "Alertas",
+   "interval": "1m",
+   "rules": [
+    {
+     "uid": "memory-limit",
+     "title": "Container perto do limite de memória",
+     "condition": "B",
+     "for": "10m",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "{{ $$labels.service }} usa {{ printf \"%.0f\" $$values.A.Value }}% do limite.",
+      "painel": "/d/containers"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "100 * max by (service) (container_memory_working_set_bytes{service!=\"\"}) / max by (service) (container_spec_memory_limit_bytes{service!=\"\"} > 0)",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            90
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "restarts",
+     "title": "Container reiniciando",
+     "condition": "B",
+     "for": "0s",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "critical"
+     },
+     "annotations": {
+      "summary": "{{ $$labels.service }} reiniciou {{ $$values.A.Value }} vezes em 15 minutos.",
+      "painel": "/d/containers"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "sum by (service) (changes_prometheus(container_start_time_seconds{service!=\"\"}[15m]))",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            2
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "disk-full",
+     "title": "Disco enchendo",
+     "condition": "B",
+     "for": "5m",
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "labels": {
+      "severity": "critical"
+     },
+     "annotations": {
+      "summary": "Um disco passou de {{ printf \"%.0f\" $$values.A.Value }}% de uso.",
+      "painel": "/d/host"
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prometheus",
+       "model": {
+        "refId": "A",
+        "expr": "100 * (1 - min(node_filesystem_avail_bytes{fstype=~\"ext4|xfs|btrfs\"} / node_filesystem_size_bytes{fstype=~\"ext4|xfs|btrfs\"}))",
+        "instant": true,
+        "range": false
+       }
+      },
+      {
+       "refId": "B",
+       "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+       },
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "B",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            90
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
