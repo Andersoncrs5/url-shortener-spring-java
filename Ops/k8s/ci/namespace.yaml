@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: url-shortener-ci
+  labels:
+    # Os agentes rodam Docker dentro do pod, com privilégio. Por isso ficam longe dos serviços.
+    pod-security.kubernetes.io/enforce: privileged

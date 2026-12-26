@@ -53,7 +53,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"write-api\"})",
+     "expr": "min(up{job=\"write-api\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,

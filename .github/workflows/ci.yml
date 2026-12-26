@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: Testes (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [demo, api, notify]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: APIs/${{ matrix.service }}/pom.xml
+      - run: mvn -B -ntp verify
+        working-directory: APIs/${{ matrix.service }}
+      - if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: testes-${{ matrix.service }}
+          path: APIs/${{ matrix.service }}/target/surefire-reports
+
+  configuracoes:
+    name: Compose, Kubernetes e painéis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Painéis e alertas gerados estão em dia
+        run: Ops/observability/grafana/build.py --check
+      - name: Compose
+        run: |
+          Ops/docker/init-env.sh
+          docker compose -f Ops/docker/docker-compose.yaml --profile full config --quiet
+      - name: Scripts
+        run: find Ops -name '*.sh' -exec shellcheck --severity=warning {} +
+      - name: Kubernetes
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          for folder in Ops/k8s Ops/k8s/ci; do
+            kubectl kustomize "$folder" | ./kubeconform -strict -summary
+          done
+
+  ponta-a-ponta:
+    name: Ponta a ponta
+    needs: [testes, configuracoes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: Ops/docker
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./init-env.sh
+      - run: docker compose up -d --build --wait --wait-timeout 600 demo api notify
+      - run: ./smoke_test.py
+      - if: failure()
+        run: docker compose ps --all && docker compose logs --tail=200

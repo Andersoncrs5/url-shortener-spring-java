@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-exporter
+spec:
+  selector: { matchLabels: { app: node-exporter } }
+  template:
+    metadata:
+      labels: { app: node-exporter }
+      annotations: { metrics/job: node, metrics/port: "9100" }
+    spec:
+      hostPID: true
+      automountServiceAccountToken: false
+      tolerations: [{ operator: Exists }]
+      securityContext: { runAsNonRoot: true, runAsUser: 65534 }
+      containers:
+        - name: node-exporter
+          image: prom/node-exporter:v1.13.1
+          args: [--path.rootfs=/host]
+          ports: [{ containerPort: 9100 }]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
+          volumeMounts: [{ name: root, mountPath: /host, readOnly: true, mountPropagation: HostToContainer }]
+      volumes: [{ name: root, hostPath: { path: / } }]
+---
+# Só o Prometheus lê daqui.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: node-exporter
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: url-shortener } }
+          podSelector: { matchLabels: { app: prometheus } }
+      ports: [{ port: 9100 }]

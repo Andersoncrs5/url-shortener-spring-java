@@ -18,7 +18,7 @@
       "severity": "critical"
      },
      "annotations": {
-      "summary": "{{ $$labels.job }} não responde há 2 minutos.",
+      "summary": "{{ $labels.job }} não responde há 2 minutos.",
       "painel": "/d/overview"
      },
      "data": [
@@ -72,7 +72,7 @@
       "severity": "critical"
      },
      "annotations": {
-      "summary": "{{ $$labels.job }}: {{ printf \"%.1f\" $$values.A.Value }}% das respostas são erro.",
+      "summary": "{{ $labels.job }}: {{ printf \"%.1f\" $values.A.Value }}% das respostas são erro.",
       "painel": "/d/overview"
      },
      "data": [
@@ -126,7 +126,7 @@
       "severity": "warning"
      },
      "annotations": {
-      "summary": "{{ $$labels.job }}: p95 de {{ printf \"%.2f\" $$values.A.Value }} s.",
+      "summary": "{{ $labels.job }}: p95 de {{ printf \"%.2f\" $values.A.Value }} s.",
       "painel": "/d/overview"
      },
      "data": [
@@ -180,7 +180,7 @@
       "severity": "warning"
      },
      "annotations": {
-      "summary": "{{ $$values.A.Value }} eventos sem envio há 10 minutos.",
+      "summary": "{{ $values.A.Value }} eventos sem envio há 10 minutos.",
       "painel": "/d/write-api"
      },
      "data": [
@@ -296,7 +296,7 @@
       "severity": "critical"
      },
      "annotations": {
-      "summary": "{{ $$labels.changefeed }} está {{ printf \"%.0f\" $$values.A.Value }} s atrás.",
+      "summary": "{{ $labels.changefeed }} está {{ printf \"%.0f\" $values.A.Value }} s atrás.",
       "painel": "/d/ticdc"
      },
      "data": [
@@ -350,7 +350,7 @@
       "severity": "critical"
      },
      "annotations": {
-      "summary": "{{ $$labels.changefeed }} saiu do estado normal.",
+      "summary": "{{ $labels.changefeed }} saiu do estado normal.",
       "painel": "/d/ticdc"
      },
      "data": [
@@ -404,7 +404,7 @@
       "severity": "warning"
      },
      "annotations": {
-      "summary": "{{ $$labels.group_id }} tem {{ $$values.A.Value }} mensagens esperando.",
+      "summary": "{{ $labels.group_id }} tem {{ $values.A.Value }} mensagens esperando.",
       "painel": "/d/kafka"
      },
      "data": [
@@ -458,7 +458,7 @@
       "severity": "warning"
      },
      "annotations": {
-      "summary": "Chegou mensagem em {{ $$labels.topic_name }}.",
+      "summary": "Chegou mensagem em {{ $labels.topic_name }}.",
       "painel": "/d/kafka"
      },
      "data": [
@@ -566,7 +566,7 @@
       "severity": "critical"
      },
      "annotations": {
-      "summary": "{{ $$labels.job }} não responde às coletas.",
+      "summary": "{{ $labels.job }} não responde às coletas.",
       "painel": "/d/observability"
      },
      "data": [
@@ -579,7 +579,7 @@
        "datasourceUid": "prometheus",
        "model": {
         "refId": "A",
-        "expr": "min by (job) (up{job!~\"write-api|read-api|notify-api|jenkins\"})",
+        "expr": "min by (job) (up{job!~\"write-api|read-api|notify-api|jenkins\"}) or 0 * max by (job) (max_over_time(up{job!~\"write-api|read-api|notify-api|jenkins\"}[1h]))",
         "instant": true,
         "range": false
        }
@@ -628,7 +628,7 @@
       "severity": "warning"
      },
      "annotations": {
-      "summary": "{{ $$labels.service }} usa {{ printf \"%.0f\" $$values.A.Value }}% do limite.",
+      "summary": "{{ $labels.service }} usa {{ printf \"%.0f\" $values.A.Value }}% do limite.",
       "painel": "/d/containers"
      },
      "data": [
@@ -682,7 +682,7 @@
       "severity": "critical"
      },
      "annotations": {
-      "summary": "{{ $$labels.service }} reiniciou {{ $$values.A.Value }} vezes em 15 minutos.",
+      "summary": "{{ $labels.service }} reiniciou {{ $values.A.Value }} vezes em 15 minutos.",
       "painel": "/d/containers"
      },
      "data": [
@@ -736,7 +736,7 @@
       "severity": "critical"
      },
      "annotations": {
-      "summary": "Um disco passou de {{ printf \"%.0f\" $$values.A.Value }}% de uso.",
+      "summary": "Um disco passou de {{ printf \"%.0f\" $values.A.Value }}% de uso.",
       "painel": "/d/host"
      },
      "data": [

@@ -362,6 +362,8 @@ services:
       - --retentionPeriod=30d
       - --httpListenAddr=:9090
       - --memory.allowedPercent=40
+      - --search.maxStalenessInterval=1m
+    environment: { JENKINS_METRICS_PASSWORD: "${JENKINS_METRICS_PASSWORD}" }
     volumes:
       - ../observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - victoria_data:/victoria-metrics-data
@@ -391,9 +393,10 @@ services:
   alloy:
     <<: *observability
     image: grafana/alloy:v1.23.0
-    command: [run, --server.http.listen-addr=0.0.0.0:12345, --storage.path=/var/lib/alloy, /etc/alloy/config.alloy]
+    command: [run, --server.http.listen-addr=0.0.0.0:12345, --storage.path=/var/lib/alloy, /etc/alloy]
     volumes:
-      - ../observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ../observability/alloy/otlp.alloy:/etc/alloy/otlp.alloy:ro
+      - ../observability/alloy/docker.alloy:/etc/alloy/docker.alloy:ro
       - alloy_data:/var/lib/alloy
     ports: ["127.0.0.1:4317:4317", "127.0.0.1:4318:4318"]
     depends_on: { docker-proxy: { condition: service_started } }
@@ -466,8 +469,65 @@ services:
     environment:
       MONGODB_URI: mongodb://monitor:${MONGO_MONITOR_PASSWORD}@mongodb2:27017/admin
 
+  # ---------------------------------------------------------------- CI
+  jenkins:
+    <<: *defaults
+    profiles: [ci, full]
+    image: url-shortener/jenkins:local
+    build: ../jenkins
+    ports: ["8090:8080"]
+    networks: [url_shot_java, jenkins_docker]
+    environment:
+      JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?rode ./init-env.sh}
+      JENKINS_DEVELOPER_PASSWORD: ${JENKINS_DEVELOPER_PASSWORD}
+      JENKINS_VIEWER_PASSWORD: ${JENKINS_VIEWER_PASSWORD}
+      JENKINS_METRICS_PASSWORD: ${JENKINS_METRICS_PASSWORD}
+      PIPELINE_BRANCH: ${PIPELINE_BRANCH:-master}
+    volumes: [jenkins_data:/var/jenkins_home]
+    depends_on:
+      jenkins-agent-image: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/login"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    mem_limit: 1536m
+
+  # Docker só dos builds. O da máquina daria a qualquer pipeline o controle dela.
+  # Sem senha e com privilégio: por isso fica em uma rede que só o Jenkins alcança.
+  jenkins-docker:
+    <<: *defaults
+    profiles: [ci, full]
+    image: docker:29.10.2-dind
+    privileged: true
+    command: [--host=tcp://0.0.0.0:2375, --host=unix:///var/run/docker.sock, --tls=false]
+    environment: { DOCKER_TLS_CERTDIR: "" }
+    networks: [jenkins_docker]
+    volumes: [jenkins_docker_data:/var/lib/docker]
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 6g
+
+  jenkins-agent-image:
+    <<: *defaults
+    profiles: [ci, full]
+    restart: on-failure
+    image: docker:29.10.2-cli
+    environment: { DOCKER_HOST: "tcp://jenkins-docker:2375" }
+    command: [docker, build, -t, "url-shortener/jenkins-agent:local", -f, /jenkins/agent.Dockerfile, /jenkins]
+    networks: [jenkins_docker]
+    volumes: ["../jenkins:/jenkins:ro"]
+    depends_on: { jenkins-docker: { condition: service_healthy } }
+
 networks:
   url_shot_java:
+    driver: bridge
+  jenkins_docker:
     driver: bridge
 
 volumes:
@@ -484,3 +544,5 @@ volumes:
   loki_data:
   tempo_data:
   alloy_data:
+  jenkins_data:
+  jenkins_docker_data:

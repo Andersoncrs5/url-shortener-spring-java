@@ -1,0 +1,273 @@
+# Kafka. O nome é o mesmo do compose, que os serviços já usam.
+apiVersion: v1
+kind: Service
+metadata: { name: redpanda }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: redpanda }
+  ports: [{ name: p9092, port: 9092 }, { name: p9093, port: 9093 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: redpanda, labels: { app: redpanda } }
+spec:
+  serviceName: redpanda
+  replicas: 1
+  selector: { matchLabels: { app: redpanda } }
+  template:
+    metadata:
+      labels: { app: redpanda, uses-kafka: "true" }
+      annotations: { metrics/job: kafka, metrics/port: "7071" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: redpanda
+          image: url-shortener/kafka
+          env:
+            - { name: KAFKA_NODE_ID, value: "1" }
+            - { name: KAFKA_PROCESS_ROLES, value: "broker,controller" }
+            - { name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@redpanda:9093" }
+            - { name: KAFKA_LISTENERS, value: "INTERNAL://:9092,CONTROLLER://:9093" }
+            - { name: KAFKA_ADVERTISED_LISTENERS, value: "INTERNAL://redpanda:9092" }
+            - { name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT" }
+            - { name: KAFKA_CONTROLLER_LISTENER_NAMES, value: CONTROLLER }
+            - { name: KAFKA_INTER_BROKER_LISTENER_NAME, value: INTERNAL }
+            - { name: KAFKA_AUTO_CREATE_TOPICS_ENABLE, value: "true" }
+            - { name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1" }
+            - { name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR, value: "1" }
+            - { name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR, value: "1" }
+            - { name: KAFKA_LOG_DIRS, value: /var/lib/kafka/data/logs }
+            - { name: KAFKA_HEAP_OPTS, value: "-Xms512m -Xmx512m" }
+            - { name: KAFKA_OPTS, value: "-javaagent:/opt/jmx/agent.jar=7071:/opt/jmx/jmx.yml" }
+          readinessProbe: { tcpSocket: { port: 9092 }, periodSeconds: 5 }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 100m, memory: 640Mi }, limits: { memory: 1Gi } }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/kafka/data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 10Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: dragonfly }
+spec:
+  clusterIP: None
+  selector: { app: dragonfly }
+  ports: [{ name: p6379, port: 6379 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: dragonfly, labels: { app: dragonfly } }
+spec:
+  serviceName: dragonfly
+  replicas: 1
+  selector: { matchLabels: { app: dragonfly } }
+  template:
+    metadata:
+      labels: { app: dragonfly }
+      annotations: { metrics/job: dragonfly, metrics/port: "6379" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: dragonfly
+          image: ghcr.io/dragonflydb/dragonfly:v1.34.2
+          args:
+            - dragonfly
+            - --logtostderr
+            - --dir=/data
+            - --maxmemory=1gb
+            - --proactor_threads=2
+          envFrom: [{ secretRef: { name: dragonfly } }]
+          readinessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 5 }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 1536Mi } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 2Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: mongodb }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: mongodb }
+  ports: [{ name: p27017, port: 27017 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: mongodb, labels: { app: mongodb } }
+spec:
+  serviceName: mongodb
+  replicas: 1
+  selector: { matchLabels: { app: mongodb } }
+  template:
+    metadata:
+      labels: { app: mongodb, uses-mongodb: "true" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: mongodb
+          image: mongo:7.0.50
+          command: [/bin/bash, /scripts/start.sh]
+          envFrom: [{ secretRef: { name: mongodb } }]
+          readinessProbe: { tcpSocket: { port: 27017 }, periodSeconds: 5 }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+          volumeMounts:
+            - { name: data, mountPath: /data/db }
+            - { name: mongodb-start, mountPath: /scripts }
+      volumes:
+        - { name: mongodb-start, configMap: { name: mongodb-start } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 5Gi } } }
+---
+# O segundo membro copia tudo do primeiro e não vota.
+apiVersion: v1
+kind: Service
+metadata: { name: mongodb2 }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: mongodb2 }
+  ports: [{ name: p27017, port: 27017 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: mongodb2, labels: { app: mongodb2 } }
+spec:
+  serviceName: mongodb2
+  replicas: 1
+  selector: { matchLabels: { app: mongodb2 } }
+  template:
+    metadata:
+      labels: { app: mongodb2, uses-mongodb: "true" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: mongodb2
+          image: mongo:7.0.50
+          command: [/bin/bash, /scripts/start.sh]
+          envFrom: [{ secretRef: { name: mongodb } }]
+          readinessProbe: { tcpSocket: { port: 27017 }, periodSeconds: 5 }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+          volumeMounts:
+            - { name: data, mountPath: /data/db }
+            - { name: mongodb-start, mountPath: /scripts }
+      volumes:
+        - { name: mongodb-start, configMap: { name: mongodb-start } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 5Gi } } }
+---
+# Caixa de teste. Em produção aponte MAIL_HOST do serviço de avisos para um servidor de verdade.
+apiVersion: v1
+kind: Service
+metadata: { name: mailpit }
+spec:
+  selector: { app: mailpit }
+  ports: [{ name: p1025, port: 1025 }, { name: p8025, port: 8025 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: mailpit, labels: { app: mailpit } }
+spec:
+  selector: { matchLabels: { app: mailpit } }
+  template:
+    metadata:
+      labels: { app: mailpit }
+      annotations: { metrics/job: mailpit, metrics/port: "8025" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.27
+          env: [{ name: MP_ENABLE_PROMETHEUS, value: "true" }]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: kafka-exporter, labels: { app: kafka-exporter } }
+spec:
+  selector: { matchLabels: { app: kafka-exporter } }
+  template:
+    metadata:
+      labels: { app: kafka-exporter, uses-kafka: "true" }
+      annotations: { metrics/job: kafka-lag, metrics/port: "8080" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: kafka-exporter
+          image: redpandadata/kminion:v2.7.0
+          env:
+            - { name: KAFKA_BROKERS, value: "redpanda:9092" }
+            - { name: MINION_CONSUMERGROUPS_ENABLED, value: "true" }
+            - { name: MINION_CONSUMERGROUPS_GRANULARITY, value: topic }
+            - { name: MINION_TOPICS_GRANULARITY, value: topic }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: redis-exporter, labels: { app: redis-exporter } }
+spec:
+  selector: { matchLabels: { app: redis-exporter } }
+  template:
+    metadata:
+      labels: { app: redis-exporter, uses-dragonfly: "true" }
+      annotations: { metrics/job: redis-exporter, metrics/port: "9121" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: redis-exporter
+          image: oliver006/redis_exporter:v1.100.0
+          env:
+            - { name: REDIS_ADDR, value: "redis://dragonfly:6379" }
+            - { name: REDIS_PASSWORD, valueFrom: { secretKeyRef: { name: dragonfly, key: DFLY_requirepass } } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 20m, memory: 16Mi }, limits: { memory: 64Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: mongodb-exporter, labels: { app: mongodb-exporter } }
+spec:
+  selector: { matchLabels: { app: mongodb-exporter } }
+  template:
+    metadata:
+      labels: { app: mongodb-exporter, uses-mongodb: "true" }
+      annotations: { metrics/job: mongodb, metrics/port: "9216" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: mongodb-exporter
+          image: percona/mongodb_exporter:0.56.0
+          args: [--mongodb.direct-connect=true, --collector.diagnosticdata, --collector.replicasetstatus, --collector.dbstats, "--mongodb.uri=mongodb://mongodb:27017/admin"]
+          envFrom: [{ secretRef: { name: mongodb-exporter } }]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: mongodb2-exporter, labels: { app: mongodb2-exporter } }
+spec:
+  selector: { matchLabels: { app: mongodb2-exporter } }
+  template:
+    metadata:
+      labels: { app: mongodb2-exporter, uses-mongodb: "true" }
+      annotations: { metrics/job: mongodb, metrics/port: "9216" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: mongodb2-exporter
+          image: percona/mongodb_exporter:0.56.0
+          args: [--mongodb.direct-connect=true, --collector.diagnosticdata, --collector.replicasetstatus, --collector.dbstats, "--mongodb.uri=mongodb://mongodb2:27017/admin"]
+          envFrom: [{ secretRef: { name: mongodb-exporter } }]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }

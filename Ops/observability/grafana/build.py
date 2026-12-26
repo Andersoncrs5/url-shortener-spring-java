@@ -193,7 +193,7 @@ UP = [{"type": "value", "options": {"0": {"text": "Fora", "color": CRITICAL}, "1
 
 
 def up(title, job, about=""):
-    return stat(title, f'min(up{{job="{job}"}})', limits=at_least(1), mappings=UP, about=about)
+    return stat(title, f'min(up{{job="{job}"}}) or vector(0)', limits=at_least(1), mappings=UP, about=about)
 
 
 def container(service):
@@ -651,6 +651,9 @@ def missing(job):
     return f'label_replace(vector(0), "job", "{job}", "", "")'
 
 
+OTHERS = "write-api|read-api|notify-api|jenkins"
+
+
 def alert(uid, title, expr, above, wait, severity, summary, board, below=False):
     # Sem dados é normal na maioria das regras (nenhuma falha contada ainda); as de queda tratam a ausência na própria consulta.
     compare = {"type": "lt" if below else "gt", "params": [above]}
@@ -693,7 +696,8 @@ ALERTS = {
               0, "0s", "warning", "Chegou mensagem em {{ $labels.topic_name }}.", "kafka"),
         alert("mongo-primary", "MongoDB sem principal", 'count(mongodb_ss_uptime{rs_state="1"}) or vector(0)',
               1, "2m", "critical", "Nenhum membro aceita gravação.", "mongodb", below=True),
-        alert("infra-down", "Componente fora do ar", f'min by (job) (up{{job!~"write-api|read-api|notify-api|jenkins"}})',
+        # Visto na última hora e agora ausente também conta: no Kubernetes o alvo some junto com o pod.
+        alert("infra-down", "Componente fora do ar", f'min by (job) (up{{job!~"{OTHERS}"}}) or 0 * max by (job) (max_over_time(up{{job!~"{OTHERS}"}}[1h]))',
               1, "3m", "critical", "{{ $labels.job }} não responde às coletas.", "observability", below=True),
     ],
     "Recursos": [
@@ -712,8 +716,8 @@ def files():
         board = build()
         yield HERE / "dashboards" / f"{board['uid']}.json", json.dumps(board, ensure_ascii=False, indent=1) + "\n"
     groups = [{"orgId": 1, "name": name, "folder": "Alertas", "interval": "1m", "rules": rules} for name, rules in ALERTS.items()]
-    # JSON é YAML válido, e o Grafana só lê .yml nesta pasta. "$$" evita que ele troque $labels por variável de ambiente.
-    text = json.dumps({"apiVersion": 1, "groups": groups}, ensure_ascii=False, indent=1).replace("$", "$$")
+    # JSON é YAML válido, e o Grafana só lê .yml nesta pasta.
+    text = json.dumps({"apiVersion": 1, "groups": groups}, ensure_ascii=False, indent=1)
     yield HERE / "provisioning/alerting/rules.yml", text + "\n"
 
 

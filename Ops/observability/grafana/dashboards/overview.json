@@ -52,7 +52,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"write-api\"})",
+     "expr": "min(up{job=\"write-api\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,
@@ -132,7 +132,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"read-api\"})",
+     "expr": "min(up{job=\"read-api\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,
@@ -212,7 +212,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"notify-api\"})",
+     "expr": "min(up{job=\"notify-api\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,

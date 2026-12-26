@@ -1,85 +1,66 @@
+// Usado pelos três pipelines. SERVICE (pasta em APIs/) e IMAGE vêm de jobs/pipelines.groovy.
 pipeline {
-    agent {
-        kubernetes {
-            yamlFile 'k8s/jenkins/setup.yaml'
-            defaultContainer 'maven'
-        }
+    agent { label 'java25' }
+
+    options {
+        timeout(time: 40, unit: 'MINUTES')
+        timestamps()
     }
 
     environment {
-        REGISTRY    = "andersoncrms"
-        IMAGE_NAME  = "write-api-url-shortner"
-        IMAGE_TAG   = "${env.BUILD_NUMBER}"
-        DIR_APP     = "demo"
+        TAG = "${env.GIT_COMMIT.take(12)}"
     }
 
     stages {
-        stage('Check Branch') {
+        stage('Testes') {
             steps {
-                echo "Branch atual: ${env.GIT_BRANCH}"
-                echo "Diretório de trabalho da App: ${DIR_APP}"
-            }
-        }
-
-        stage('1. Build & Test') {           
-            steps {
-                container('maven') {
-                    echo 'Compilando a aplicação Java...'
-                    dir("${DIR_APP}") {
-                        sh 'mvn clean package -DskipTests=false'
-                    }
+                dir("APIs/${env.SERVICE}") {
+                    sh 'mvn -B -ntp clean verify'
                 }
             }
             post {
-                success {
-                    junit "**/target/surefire-reports/*.xml"
+                always {
+                    junit "APIs/${env.SERVICE}/target/surefire-reports/*.xml"
                 }
             }
         }
 
-        stage('2. Trivy Filesystem Scan') {
+        stage('Imagem') {
             steps {
-                container('trivy') {
-                    echo 'Escaneando o código-fonte em busca de vulnerabilidades...'
-                    sh "trivy fs --exit-code 0 --severity HIGH,CRITICAL ${DIR_APP}"
-                }
+                sh 'docker buildx build --load -f Ops/docker/app.Dockerfile --build-arg SERVICE="$SERVICE" -t "$IMAGE:$TAG" .'
             }
         }
 
-        stage('3. Kaniko Build & Push') {
-             when {
-                expression { env.GIT_BRANCH == 'origin/master' }
-            }
+        stage('Vulnerabilidades') {
             steps {
-                container('kaniko') {
-                    echo 'Construindo e enviando a imagem com Kaniko...'
-                    sh """
-                    /kaniko/executor \
-                        --context=dir://${DIR_APP} \
-                        --dockerfile=${DIR_APP}/Dockerfile \
-                        --destination=${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG} \
-                        --destination=${REGISTRY}/${IMAGE_NAME}:latest
-                    """
-                }
+                // Aponta tudo; só falha o build quando a correção já existe.
+                sh 'trivy image --quiet --severity HIGH,CRITICAL "$IMAGE:$TAG"'
+                sh 'trivy image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE:$TAG"'
             }
         }
 
-        stage('4. Trivy Image Scan') {
+        // Só com REGISTRY definido no Jenkins e a credencial "registry" cadastrada.
+        stage('Publicação') {
             when {
-                expression { env.GIT_BRANCH == 'origin/master' }
+                expression { env.REGISTRY?.trim() }
             }
             steps {
-                container('trivy') {
-                    echo "Escaneando a imagem ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}..."
-                    sh "trivy image --exit-code 0 --severity HIGH,CRITICAL ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
+                withCredentials([usernamePassword(credentialsId: 'registry', usernameVariable: 'REGISTRY_USER', passwordVariable: 'REGISTRY_PASSWORD')]) {
+                    sh '''
+                        set -eu
+                        echo "$REGISTRY_PASSWORD" | docker login --username "$REGISTRY_USER" --password-stdin "${REGISTRY%%/*}"
+                        docker tag "$IMAGE:$TAG" "$REGISTRY/$IMAGE:$TAG"
+                        docker push "$REGISTRY/$IMAGE:$TAG"
+                    '''
                 }
+            }
+            post {
+                always { sh 'docker logout "${REGISTRY%%/*}" || true' }
             }
         }
     }
 
     post {
-        always {
-            cleanWs()
-        }
+        cleanup { cleanWs() }
     }
 }

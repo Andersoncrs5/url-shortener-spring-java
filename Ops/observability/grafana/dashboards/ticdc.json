@@ -53,7 +53,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"ticdc\"})",
+     "expr": "min(up{job=\"ticdc\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,

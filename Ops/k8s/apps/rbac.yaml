@@ -1,0 +1,55 @@
+# Só estes dois pods falam com a API do Kubernetes, cada um apenas lendo o que precisa.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: prometheus }
+---
+# Descobre os pods e lê o uso dos containers no kubelet.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: url-shortener-prometheus }
+rules:
+  - { apiGroups: [""], resources: [nodes, pods], verbs: [get, list, watch] }
+  - { apiGroups: [""], resources: [nodes/metrics], verbs: [get] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: url-shortener-prometheus }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: url-shortener-prometheus }
+subjects: [{ kind: ServiceAccount, name: prometheus, namespace: url-shortener }]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: alloy }
+---
+# Lê os logs dos pods deste namespace e, se existir, do Jenkins.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: alloy }
+rules: [{ apiGroups: [""], resources: [pods, pods/log], verbs: [get, list, watch] }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: alloy }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: alloy }
+subjects: [{ kind: ServiceAccount, name: alloy, namespace: url-shortener }]
+---
+# Para pessoas: ligue um usuário ou grupo a estes papéis com um RoleBinding.
+# Leitura não inclui os Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: url-shortener-viewer }
+rules:
+  - { apiGroups: [""], resources: [pods, pods/log, services, configmaps, events, persistentvolumeclaims], verbs: [get, list, watch] }
+  - { apiGroups: [apps, batch], resources: [deployments, statefulsets, replicasets, jobs], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: url-shortener-operator }
+rules:
+  - { apiGroups: [""], resources: [pods, pods/log, services, configmaps, events, persistentvolumeclaims], verbs: [get, list, watch] }
+  - { apiGroups: [apps, batch], resources: [deployments, statefulsets, replicasets, jobs], verbs: [get, list, watch] }
+  # Reiniciar e escalar.
+  - { apiGroups: [apps], resources: [deployments, statefulsets], verbs: [patch] }
+  - { apiGroups: [apps], resources: [deployments/scale, statefulsets/scale], verbs: [get, patch, update] }
+  - { apiGroups: [""], resources: [pods], verbs: [delete] }
+  - { apiGroups: [batch], resources: [jobs], verbs: [delete] }

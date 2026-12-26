@@ -1,0 +1,72 @@
+# Usuários, cópias e replica set. Os passos esperam cada banco e podem repetir.
+# Depois de mudar um script ou uma senha: kubectl -n url-shortener delete job tidb-setup mongo-setup tidb-after-migrations, e aplique de novo.
+apiVersion: batch/v1
+kind: Job
+metadata: { name: tidb-setup }
+spec:
+  backoffLimit: 20
+  template:
+    metadata:
+      labels: { app: tidb-setup, uses-tidb: "true", uses-ticdc: "true" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      restartPolicy: OnFailure
+      initContainers:
+        - name: tidb-users
+          image: mysql:8.4
+          command: [/bin/sh, /scripts/init-db.sh]
+          envFrom: [{ secretRef: { name: database-setup } }]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }
+          volumeMounts: [{ name: scripts, mountPath: /scripts }]
+      containers:
+        - name: changefeeds
+          image: pingcap/ticdc:v8.5.8
+          command: [/bin/sh, /scripts/changefeed-setup.sh]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }
+          volumeMounts: [{ name: scripts, mountPath: /scripts }]
+      volumes: [{ name: scripts, configMap: { name: setup-scripts } }]
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: mongo-setup }
+spec:
+  backoffLimit: 20
+  template:
+    metadata:
+      labels: { app: mongo-setup, uses-mongodb: "true" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: { type: RuntimeDefault } }
+      restartPolicy: OnFailure
+      containers:
+        - name: mongo-init
+          image: mongo:7.0.50
+          command: [/bin/bash, /scripts/mongo-init.sh]
+          envFrom: [{ secretRef: { name: database-setup } }]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 10m, memory: 128Mi }, limits: { memory: 512Mi } }
+          volumeMounts: [{ name: scripts, mountPath: /scripts }]
+      volumes: [{ name: scripts, configMap: { name: setup-scripts } }]
+---
+# Depois do Flyway: réplicas do TiFlash e o que o Grafana pode ler.
+apiVersion: batch/v1
+kind: Job
+metadata: { name: tidb-after-migrations }
+spec:
+  backoffLimit: 20
+  template:
+    metadata:
+      labels: { app: tidb-after-migrations, uses-tidb: "true" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      restartPolicy: OnFailure
+      containers:
+        - name: tidb-after-migrations
+          image: mysql:8.4
+          command: [/bin/sh, /scripts/after-migrations.sh]
+          env: [{ name: TIDB_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: database-setup, key: TIDB_ROOT_PASSWORD } } }]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }
+          volumeMounts: [{ name: scripts, mountPath: /scripts }]
+      volumes: [{ name: scripts, configMap: { name: setup-scripts } }]

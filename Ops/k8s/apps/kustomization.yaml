@@ -1,0 +1,38 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: url-shortener
+
+resources:
+  - ../../docker
+  - ../../observability
+  - services.yaml
+  - setup.yaml
+  - tidb.yaml
+  - stores.yaml
+  - observability.yaml
+  - rbac.yaml
+  - network-policies.yaml
+  - ingress.yaml
+
+# Troque pelo seu registro: kustomize edit set image url-shortener/write-api=registro/write-api:tag
+images:
+  - { name: url-shortener/write-api, newTag: local }
+  - { name: url-shortener/read-api, newTag: local }
+  - { name: url-shortener/notify-api, newTag: local }
+  - { name: url-shortener/kafka, newTag: local }
+
+patches:
+  # Vale para todo pod: sem acesso à API do Kubernetes e sem ganhar privilégio. Quem precisa da API está em rbac.yaml.
+  - target: { kind: Deployment|StatefulSet|Job }
+    patch: |
+      - op: add
+        path: /spec/template/spec/enableServiceLinks
+        value: false
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent
+  - target: { kind: Deployment|StatefulSet|Job, labelSelector: "kubernetes-api!=true" }
+    patch: |
+      - op: add
+        path: /spec/template/spec/automountServiceAccountToken
+        value: false

@@ -1,0 +1,36 @@
+# Kubernetes: cada build ganha um pod, com um Docker próprio ao lado.
+jenkins:
+  clouds:
+    - kubernetes:
+        name: kubernetes
+        namespace: "${JENKINS_AGENT_NAMESPACE:-url-shortener-ci}"
+        jenkinsUrl: http://jenkins.url-shortener-ci:8080
+        jenkinsTunnel: jenkins.url-shortener-ci:50000
+        containerCapStr: "3"
+        templates:
+          - name: java25
+            label: java25
+            serviceAccount: jenkins-agent
+            yamlMergeStrategy: merge
+            yaml: |
+              spec:
+                automountServiceAccountToken: false
+                containers:
+                  - name: jnlp
+                    image: ${JENKINS_AGENT_IMAGE:-url-shortener/jenkins-agent:local}
+                    command: [jenkins-agent]
+                    env:
+                      - { name: DOCKER_HOST, value: "tcp://localhost:2375" }
+                    resources:
+                      requests: { cpu: "1", memory: 2Gi }
+                      limits: { memory: 4Gi }
+                  - name: docker
+                    image: docker:29.10.2-dind
+                    # O Docker dentro do pod precisa disso. Por isso os agentes têm namespace só deles.
+                    securityContext: { privileged: true }
+                    env:
+                      - { name: DOCKER_TLS_CERTDIR, value: "" }
+                    args: [--host=tcp://127.0.0.1:2375]
+                    resources:
+                      requests: { cpu: 500m, memory: 1Gi }
+                      limits: { memory: 6Gi }

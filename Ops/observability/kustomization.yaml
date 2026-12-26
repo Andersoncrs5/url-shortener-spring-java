@@ -1,0 +1,38 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# As mesmas configurações do compose. Mudou o arquivo, o nome muda e o pod reinicia com ele.
+configMapGenerator:
+  - name: grafana-datasources
+    files: [grafana/provisioning/datasources/datasources.yml]
+  - name: grafana-providers
+    files: [grafana/provisioning/dashboards/dashboards.yml]
+  - name: grafana-alerting
+    files: [grafana/provisioning/alerting/rules.yml, grafana/provisioning/alerting/contact-points.yml]
+  - name: grafana-dashboards
+    files:
+      - grafana/dashboards/business.json
+      - grafana/dashboards/containers.json
+      - grafana/dashboards/dragonfly.json
+      - grafana/dashboards/host.json
+      - grafana/dashboards/jenkins.json
+      - grafana/dashboards/jvm.json
+      - grafana/dashboards/kafka.json
+      - grafana/dashboards/mongodb.json
+      - grafana/dashboards/notify-api.json
+      - grafana/dashboards/observability.json
+      - grafana/dashboards/overview.json
+      - grafana/dashboards/read-api.json
+      - grafana/dashboards/ticdc.json
+      - grafana/dashboards/tidb.json
+      - grafana/dashboards/tiflash.json
+      - grafana/dashboards/traces.json
+      - grafana/dashboards/write-api.json
+  - name: prometheus-config
+    files: [prometheus.yml=prometheus/prometheus-kubernetes.yml]
+  - name: loki-config
+    files: [loki/loki.yaml]
+  - name: tempo-config
+    files: [tempo/tempo.yaml]
+  - name: alloy-config
+    files: [alloy/otlp.alloy, alloy/kubernetes.alloy]

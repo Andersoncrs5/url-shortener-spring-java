@@ -13,6 +13,9 @@ while :; do
 done
 
 MYSQL_PWD="$CURRENT" mysql -h tidb-server -P 4000 -u root <<SQL
+-- O modo acelerado de criar índices exige dezenas de GB livres; sem eles a primeira migração falha.
+SET GLOBAL tidb_enable_dist_task = OFF;
+SET GLOBAL tidb_ddl_enable_fast_reorg = OFF;
 CREATE DATABASE IF NOT EXISTS url_shortener CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 CREATE DATABASE IF NOT EXISTS url_shortener_notify CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 

@@ -53,7 +53,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"prometheus\"})",
+     "expr": "min(up{job=\"prometheus\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,
@@ -133,7 +133,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"loki\"})",
+     "expr": "min(up{job=\"loki\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,
@@ -213,7 +213,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"tempo\"})",
+     "expr": "min(up{job=\"tempo\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,
@@ -293,7 +293,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"alloy\"})",
+     "expr": "min(up{job=\"alloy\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,
@@ -373,7 +373,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"grafana\"})",
+     "expr": "min(up{job=\"grafana\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,

@@ -53,7 +53,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"tidb\"})",
+     "expr": "min(up{job=\"tidb\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,
@@ -133,7 +133,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"tikv\"})",
+     "expr": "min(up{job=\"tikv\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,
@@ -213,7 +213,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(up{job=\"pd\"})",
+     "expr": "min(up{job=\"pd\"}) or vector(0)",
      "legendFormat": "__auto",
      "instant": true,
      "range": false,

@@ -1,0 +1,89 @@
+# Ninguém recebe conexão, a não ser o que está liberado aqui. O rótulo uses-<banco> no pod é o que dá acesso ao banco.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny }
+spec: { podSelector: {}, policyTypes: [Ingress] }
+---
+# O Prometheus coleta de todos.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-prometheus }
+spec:
+  podSelector: {}
+  ingress: [{ from: [{ podSelector: { matchLabels: { app: prometheus } } }] }]
+---
+# Portas de quem usa o sistema, vindas de fora do namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-public-http }
+spec:
+  podSelector: { matchExpressions: [{ key: app, operator: In, values: [demo, api] }] }
+  ingress: [{ ports: [{ port: 8080 }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-grafana }
+spec:
+  podSelector: { matchLabels: { app: grafana } }
+  ingress: [{ ports: [{ port: 3000 }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-telemetry }
+spec:
+  podSelector: { matchLabels: { app: alloy } }
+  ingress:
+    - from: [{ podSelector: { matchExpressions: [{ key: app, operator: In, values: [demo, api, notify] }] } }]
+      ports: [{ port: 4317 }, { port: 4318 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: url-shortener-ci } } }]
+      ports: [{ port: 4317 }]
+---
+# Tempo grava métricas; Grafana consulta os três; Alloy entrega logs e traces.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-observability }
+spec:
+  podSelector: { matchExpressions: [{ key: app, operator: In, values: [prometheus, loki, tempo] }] }
+  ingress: [{ from: [{ podSelector: { matchExpressions: [{ key: app, operator: In, values: [grafana, alloy, tempo] }] } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-tidb }
+spec:
+  podSelector: { matchExpressions: [{ key: app, operator: In, values: [pd, tikv, tidb-server, tiflash] }] }
+  ingress: [{ from: [{ podSelector: { matchLabels: { uses-tidb: "true" } } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-ticdc }
+spec:
+  podSelector: { matchLabels: { app: ticdc } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { uses-ticdc: "true" } } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-kafka }
+spec:
+  podSelector: { matchLabels: { app: redpanda } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { uses-kafka: "true" } } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-mongodb }
+spec:
+  podSelector: { matchExpressions: [{ key: app, operator: In, values: [mongodb, mongodb2] }] }
+  ingress: [{ from: [{ podSelector: { matchLabels: { uses-mongodb: "true" } } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-dragonfly }
+spec:
+  podSelector: { matchLabels: { app: dragonfly } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { uses-dragonfly: "true" } } }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-mailpit }
+spec:
+  podSelector: { matchLabels: { app: mailpit } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { uses-mailpit: "true" } } }] }]

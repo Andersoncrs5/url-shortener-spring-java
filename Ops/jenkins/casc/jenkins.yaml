@@ -1,0 +1,60 @@
+jenkins:
+  systemMessage: "Configurado por Ops/jenkins. O que for mudado pela tela volta ao que está no repositório no próximo início."
+  # Build nenhum roda no controlador, que guarda as credenciais.
+  numExecutors: 0
+  mode: EXCLUSIVE
+  slaveAgentPort: 50000
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - { id: "${JENKINS_ADMIN_USER}", password: "${JENKINS_ADMIN_PASSWORD}" }
+        - { id: developer, password: "${JENKINS_DEVELOPER_PASSWORD}" }
+        - { id: viewer, password: "${JENKINS_VIEWER_PASSWORD}" }
+        - { id: metrics, password: "${JENKINS_METRICS_PASSWORD}" }
+  authorizationStrategy:
+    roleBased:
+      roles:
+        global:
+          - name: admin
+            description: Administra tudo
+            permissions: [Overall/Administer]
+            entries: [{ user: "${JENKINS_ADMIN_USER}" }]
+          - name: developer
+            description: Dispara e cancela builds
+            permissions: [Overall/Read, Job/Read, Job/Build, Job/Cancel, Job/Workspace, View/Read]
+            entries: [{ user: developer }]
+          - name: viewer
+            description: Só acompanha
+            permissions: [Overall/Read, Job/Read, View/Read]
+            entries: [{ user: viewer }]
+          - name: metrics
+            description: Coleta de métricas
+            permissions: [Metrics/View]
+            entries: [{ user: metrics }]
+
+security:
+  # As pipelines vêm deste repositório; o script daqui já é o de quem administra.
+  globalJobDslSecurityConfiguration:
+    useScriptSecurity: false
+
+appearance:
+  themeManager:
+    theme: darkSystem
+
+unclassified:
+  location:
+    url: "${JENKINS_URL:-http://localhost:8090/}"
+  prometheusConfiguration:
+    path: prometheus
+    useAuthenticatedEndpoint: true
+    defaultNamespace: default
+    collectingMetricsPeriodInSeconds: 30
+  # Cada build vira um trace, com um trecho por etapa.
+  openTelemetry:
+    endpoint: "${OTEL_EXPORTER_OTLP_ENDPOINT:-http://alloy:4317}"
+    serviceName: jenkins
+    serviceNamespace: url-shortener
+
+jobs:
+  - file: /jobs/pipelines.groovy

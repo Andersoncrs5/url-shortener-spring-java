@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Configurações e scripts dos bancos, os mesmos do compose.
+configMapGenerator:
+  - name: tidb-config
+    files: [tidb/pd.toml, tidb/tikv.toml]
+  - name: tiflash-config
+    files: [tidb/flash/tiflash.toml, tidb/flash/tiflash-learner.toml]
+  - name: setup-scripts
+    files:
+      - tidb/init/init-db.sh
+      - tidb/init/after-migrations.sh
+      - tidb/changefeed-setup.sh
+      - mongo-init.sh=mongo/init.sh
+  - name: mongodb-start
+    files: [mongo/start.sh]

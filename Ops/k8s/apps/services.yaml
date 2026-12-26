@@ -1,0 +1,142 @@
+# Os três serviços. Saúde e métricas ficam na 8081, que nenhum Service publica.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: app-environment }
+data:
+  MANAGEMENT_SERVER_PORT: "8081"
+  # Atrás do Ingress, o IP do visitante vem do X-Forwarded-For.
+  FORWARD_HEADERS_STRATEGY: native
+  PUBLIC_URL: https://go.example.com
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_LOGS_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: none
+  OTEL_RESOURCE_ATTRIBUTES: service.namespace=url-shortener,deployment.environment.name=kubernetes
+---
+apiVersion: v1
+kind: Service
+metadata: { name: demo }
+spec:
+  selector: { app: demo }
+  ports: [{ port: 8080 }]
+---
+# StatefulSet pelo nome fixo: o número do pod vira o identificador de quem gera os ids (Snowflake).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: demo, labels: { app: demo } }
+spec:
+  serviceName: demo
+  replicas: 1
+  selector: { matchLabels: { app: demo } }
+  template:
+    metadata:
+      labels: { app: demo, uses-tidb: "true", uses-kafka: "true", uses-dragonfly: "true", uses-ticdc: "true" }
+      annotations: { metrics/job: write-api, metrics/port: "8081", metrics/path: /actuator/prometheus }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      initContainers:
+        # As cópias (changefeeds) vêm antes: das tabelas, porque o que já existe não é copiado, e dos consumidores,
+        # porque o Kafka criaria os tópicos sem as partições certas.
+        - name: wait-for-changefeeds
+          image: pingcap/ticdc:v8.5.8
+          command: [/bin/sh, -c, 'until /cdc cli changefeed list --server=http://ticdc:8300 2>/dev/null | grep -q sync-url-shortener-users; do sleep 3; done']
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }
+      containers:
+        - name: demo
+          image: url-shortener/write-api
+          ports: [{ name: http, containerPort: 8080 }, { name: management, containerPort: 8081 }]
+          envFrom: [{ configMapRef: { name: app-environment } }, { secretRef: { name: write-api } }]
+          env: [{ name: OTEL_SERVICE_NAME, value: write-api }]
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: management }, periodSeconds: 5, failureThreshold: 60 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: management }, periodSeconds: 15, timeoutSeconds: 5 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: management }, periodSeconds: 10, timeoutSeconds: 5 }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 250m, memory: 640Mi }, limits: { memory: 1Gi } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: api }
+spec:
+  selector: { app: api }
+  ports: [{ port: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: api, labels: { app: api } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: api } }
+  template:
+    metadata:
+      labels: { app: api, uses-mongodb: "true", uses-kafka: "true", uses-dragonfly: "true", uses-ticdc: "true" }
+      annotations: { metrics/job: read-api, metrics/port: "8081", metrics/path: /actuator/prometheus }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      # Uma cópia por máquina, quando houver máquinas.
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: api } } }
+      initContainers:
+        # Igual ao de demo.
+        - name: wait-for-changefeeds
+          image: pingcap/ticdc:v8.5.8
+          command: [/bin/sh, -c, 'until /cdc cli changefeed list --server=http://ticdc:8300 2>/dev/null | grep -q sync-url-shortener-users; do sleep 3; done']
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }
+      containers:
+        - name: api
+          image: url-shortener/read-api
+          ports: [{ name: http, containerPort: 8080 }, { name: management, containerPort: 8081 }]
+          envFrom: [{ configMapRef: { name: app-environment } }, { secretRef: { name: read-api } }]
+          env: [{ name: OTEL_SERVICE_NAME, value: read-api }]
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: management }, periodSeconds: 5, failureThreshold: 60 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: management }, periodSeconds: 15, timeoutSeconds: 5 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: management }, periodSeconds: 10, timeoutSeconds: 5 }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 250m, memory: 640Mi }, limits: { memory: 1Gi } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+# Manutenção do cluster nunca derruba as duas cópias juntas.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: api }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: api } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: notify, labels: { app: notify } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: notify } }
+  template:
+    metadata:
+      labels: { app: notify, uses-tidb: "true", uses-kafka: "true", uses-mailpit: "true", uses-ticdc: "true" }
+      annotations: { metrics/job: notify-api, metrics/port: "8081", metrics/path: /actuator/prometheus }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      initContainers:
+        # Igual ao de demo.
+        - name: wait-for-changefeeds
+          image: pingcap/ticdc:v8.5.8
+          command: [/bin/sh, -c, 'until /cdc cli changefeed list --server=http://ticdc:8300 2>/dev/null | grep -q sync-url-shortener-users; do sleep 3; done']
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }
+      containers:
+        - name: notify
+          image: url-shortener/notify-api
+          ports: [{ name: management, containerPort: 8081 }]
+          envFrom: [{ configMapRef: { name: app-environment } }, { secretRef: { name: notify-api } }]
+          env: [{ name: OTEL_SERVICE_NAME, value: notify-api }]
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: management }, periodSeconds: 5, failureThreshold: 60 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: management }, periodSeconds: 15, timeoutSeconds: 5 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: management }, periodSeconds: 10, timeoutSeconds: 5 }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 1Gi } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]

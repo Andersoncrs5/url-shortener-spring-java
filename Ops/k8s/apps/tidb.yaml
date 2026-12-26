@@ -1,0 +1,193 @@
+# Um nó de cada, com os mesmos nomes do compose. Para alta disponibilidade use o TiDB Operator.
+apiVersion: v1
+kind: Service
+metadata: { name: pd }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: pd }
+  ports: [{ name: p2379, port: 2379 }, { name: p2380, port: 2380 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: pd, labels: { app: pd } }
+spec:
+  serviceName: pd
+  replicas: 1
+  selector: { matchLabels: { app: pd } }
+  template:
+    metadata:
+      labels: { app: pd, uses-tidb: "true" }
+      annotations: { metrics/job: pd, metrics/port: "2379" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: pd
+          image: pingcap/pd:v8.5.8
+          args:
+            - --name=pd1
+            - --data-dir=/data
+            - --client-urls=http://0.0.0.0:2379
+            - --peer-urls=http://0.0.0.0:2380
+            - --advertise-client-urls=http://pd:2379
+            - --advertise-peer-urls=http://pd:2380
+            - --initial-cluster=pd1=http://pd:2380
+            - --config=/config/pd.toml
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tidb-config, mountPath: /config }
+      volumes:
+        - { name: tidb-config, configMap: { name: tidb-config } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 2Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: tikv }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: tikv }
+  ports: [{ name: p20160, port: 20160 }, { name: p20180, port: 20180 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: tikv, labels: { app: tikv } }
+spec:
+  serviceName: tikv
+  replicas: 1
+  selector: { matchLabels: { app: tikv } }
+  template:
+    metadata:
+      labels: { app: tikv, uses-tidb: "true" }
+      annotations: { metrics/job: tikv, metrics/port: "20180" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: tikv
+          image: pingcap/tikv:v8.5.8
+          args:
+            - --pd=pd:2379
+            - --addr=0.0.0.0:20160
+            - --advertise-addr=tikv:20160
+            - --status-addr=0.0.0.0:20180
+            - --data-dir=/data
+            - --config=/config/tikv.toml
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 100m, memory: 1Gi }, limits: { memory: 2560Mi } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tidb-config, mountPath: /config }
+      volumes:
+        - { name: tidb-config, configMap: { name: tidb-config } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 20Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: tidb-server }
+spec:
+  clusterIP: None
+  selector: { app: tidb-server }
+  ports: [{ name: sql, port: 4000 }, { name: status, port: 10080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: tidb-server, labels: { app: tidb-server } }
+spec:
+  selector: { matchLabels: { app: tidb-server } }
+  template:
+    metadata:
+      labels: { app: tidb-server, uses-tidb: "true" }
+      annotations: { metrics/job: tidb, metrics/port: "10080" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: tidb-server
+          image: pingcap/tidb:v8.5.8
+          # O log de consultas lentas vai para a pasta atual.
+          workingDir: /tmp
+          args: [--store=tikv, "--path=pd:2379", --status=10080, --token-limit=1000, --advertise-address=$(POD_IP)]
+          env: [{ name: POD_IP, valueFrom: { fieldRef: { fieldPath: status.podIP } } }]
+          readinessProbe: { httpGet: { path: /status, port: 10080 }, periodSeconds: 5 }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 200m, memory: 256Mi }, limits: { memory: 1Gi } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: tiflash }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: tiflash }
+  ports: [{ name: p3930, port: 3930 }, { name: p20170, port: 20170 }, { name: p20292, port: 20292 }, { name: p8234, port: 8234 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: tiflash, labels: { app: tiflash } }
+spec:
+  serviceName: tiflash
+  replicas: 1
+  selector: { matchLabels: { app: tiflash } }
+  template:
+    metadata:
+      labels: { app: tiflash, uses-tidb: "true" }
+      annotations: { metrics/job: tiflash, metrics/port: "8234" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: tiflash
+          image: pingcap/tiflash:v8.5.8
+          args:
+            - --config
+            - /etc/tiflash/tiflash.toml
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 100m, memory: 1Gi }, limits: { memory: 2560Mi } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tiflash-config, mountPath: /etc/tiflash }
+      volumes:
+        - { name: tiflash-config, configMap: { name: tiflash-config } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 20Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: ticdc }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: ticdc }
+  ports: [{ name: p8300, port: 8300 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: ticdc, labels: { app: ticdc } }
+spec:
+  serviceName: ticdc
+  replicas: 1
+  selector: { matchLabels: { app: ticdc } }
+  template:
+    metadata:
+      labels: { app: ticdc, uses-tidb: "true", uses-kafka: "true" }
+      annotations: { metrics/job: ticdc, metrics/port: "8300" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: ticdc
+          image: pingcap/ticdc:v8.5.8
+          command: [/cdc, server, "--pd=http://pd:2379", "--addr=0.0.0.0:8300", "--advertise-addr=ticdc:8300", --data-dir=/data]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 5Gi } } }

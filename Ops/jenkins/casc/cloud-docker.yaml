@@ -1,0 +1,25 @@
+# Compose: cada build ganha um container novo, dentro de um Docker separado do da máquina.
+jenkins:
+  clouds:
+    - docker:
+        name: docker
+        dockerApi:
+          dockerHost:
+            uri: tcp://jenkins-docker:2375
+        templates:
+          - labelString: java25
+            name: java25
+            instanceCapStr: "2"
+            remoteFs: /home/jenkins
+            removeVolumes: true
+            pullStrategy: PULL_NEVER
+            connector:
+              attach:
+                user: jenkins
+            dockerTemplateBase:
+              image: url-shortener/jenkins-agent:local
+              # Os testes sobem bancos em containers e falam com eles por localhost.
+              network: host
+              mounts:
+                - type=bind,source=/var/run/docker.sock,destination=/var/run/docker.sock
+                - type=volume,source=maven-cache,destination=/home/jenkins/.m2

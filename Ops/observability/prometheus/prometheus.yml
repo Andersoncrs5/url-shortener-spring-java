@@ -40,6 +40,7 @@ scrape_configs:
 
   - job_name: jenkins
     metrics_path: /prometheus/
+    basic_auth: { username: metrics, password: "%{JENKINS_METRICS_PASSWORD}" }
     # Pelo nome na rede: sem o perfil ci não há alvo, em vez de um alvo fora do ar.
     dns_sd_configs: [{ names: [jenkins], type: A, port: 8080 }]
 

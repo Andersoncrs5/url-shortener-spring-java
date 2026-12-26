@@ -1,0 +1,56 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  # Pods com a anotação metrics/job. O nome do job é o mesmo do compose, então os painéis são os mesmos.
+  - job_name: pods
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: { names: [url-shortener, url-shortener-nodes, url-shortener-ci] }
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_annotation_metrics_job]
+        regex: .+
+        action: keep
+      # Um alvo por pod, não um por porta.
+      - source_labels: [__meta_kubernetes_pod_container_init, __meta_kubernetes_pod_phase]
+        regex: false;Running
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_metrics_port]
+        separator: ":"
+        target_label: __address__
+      - source_labels: [__meta_kubernetes_pod_annotation_metrics_path]
+        regex: (.+)
+        target_label: __metrics_path__
+      - source_labels: [__meta_kubernetes_pod_annotation_metrics_job]
+        target_label: job
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: instance
+
+  # Uso de cada container, medido pelo kubelet.
+  - job_name: containers
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    # O certificado do kubelet é assinado por ele mesmo na maioria dos clusters.
+    tls_config: { insecure_skip_verify: true }
+    kubernetes_sd_configs: [{ role: node }]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_node_name]
+        target_label: instance
+    metric_relabel_configs:
+      - source_labels: [namespace]
+        regex: url-shortener.*
+        action: keep
+      - source_labels: [container]
+        regex: (.+)
+        target_label: service
+      # A rede é medida por pod: o serviço sai do nome dele. Os sufixos que o Kubernetes gera não têm vogais.
+      - source_labels: [__name__, pod]
+        regex: container_network_[^;]+;(.+?)(?:-\d+|(?:-[bcdfghjklmnpqrstvwxz2456789]{6,10})?-[bcdfghjklmnpqrstvwxz2456789]{5})
+        target_label: service
+      # Soma do pod e container de pausa duplicariam o consumo.
+      - source_labels: [service]
+        regex: "|POD"
+        action: drop
+      - regex: id|image|name
+        action: labeldrop
