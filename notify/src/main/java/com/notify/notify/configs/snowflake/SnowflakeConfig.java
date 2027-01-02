@@ -1,5 +1,6 @@
 package com.notify.notify.configs.snowflake;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -7,8 +8,10 @@ import org.springframework.context.annotation.Configuration;
 public class SnowflakeConfig {
 
     @Bean
-    public SnowflakeIdGenerator snowflakeIdGenerator() {
-        return new SnowflakeIdGenerator(1L);
+    public SnowflakeIdGenerator snowflakeIdGenerator(
+            @Value("${app.snowflake.worker-id:3}") long workerId
+    ) {
+        return new SnowflakeIdGenerator(workerId);
     }
 
 }

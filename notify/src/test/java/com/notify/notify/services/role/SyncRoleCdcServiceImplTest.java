@@ -47,10 +47,8 @@ public class SyncRoleCdcServiceImplTest extends BaseServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(mockEvent.table()).thenReturn("roles");
-        when(mockEvent.ts()).thenReturn(987654321L);
-        when(mockEvent.es()).thenReturn(2L);
         eventId = "roles:987654321:2";
+        when(mockEvent.deduplicationKey()).thenReturn(eventId);
 
         roleEntity = new RoleEntity();
         roleEntity.setName("ROLE_MANAGER");
@@ -146,7 +144,7 @@ public class SyncRoleCdcServiceImplTest extends BaseServiceTest {
             when(mockEvent.isDelete()).thenReturn(true);
 
             when(mockRoleCdcEvent.id()).thenReturn(55L);
-            when(mockEvent.old()).thenReturn(List.of(mockRoleCdcEvent));
+            when(mockEvent.deletedRow()).thenReturn(mockRoleCdcEvent);
             when(delete.execute(55L)).thenReturn(Result.success());
 
             Result<RoleEntity> result = syncRoleCdcService.execute(mockEvent);
@@ -162,7 +160,6 @@ public class SyncRoleCdcServiceImplTest extends BaseServiceTest {
             when(mockEvent.isInsert()).thenReturn(false);
             when(mockEvent.isUpdate()).thenReturn(false);
             when(mockEvent.isDelete()).thenReturn(true);
-            when(mockEvent.old()).thenReturn(Collections.emptyList());
 
             BusinessException exception = assertThrows(BusinessException.class, () -> {
                 syncRoleCdcService.execute(mockEvent);

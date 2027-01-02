@@ -1,5 +1,6 @@
 package com.notify.notify.modules.user.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.notify.notify.utils.base.cdc.BaseCdcEvent;
 
 import java.time.LocalDateTime;
@@ -15,10 +16,10 @@ public record UserCdcEvent(
         Boolean active,
         Boolean emailVerified,
         Integer attemptsLoginFailed,
-        LocalDateTime blockedAt,
-        LocalDateTime lastLoginAt,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime blockedAt,
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime lastLoginAt,
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt,
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime updatedAt
 ) implements BaseCdcEvent {
     public UserCdcEvent {
         if (name == null) name = "";

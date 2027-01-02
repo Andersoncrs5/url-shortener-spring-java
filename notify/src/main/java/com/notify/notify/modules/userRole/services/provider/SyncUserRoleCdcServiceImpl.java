@@ -37,7 +37,7 @@ public class SyncUserRoleCdcServiceImpl implements SyncUserRoleCdcService {
     @Retry(name = "cdc-action")
     @ObservedMetric("user.role.service.cdc")
     public Result<UserRoleEntity> execute(TiCdcEvent<UserRoleCdcEvent> event) {
-        String eventId = event.table() + ":" + event.ts() + ":" + event.es();
+        String eventId = event.deduplicationKey();
 
         if (redis.exists(eventId)) {
             log.debug("Ignoring duplicated UserRole CDC event: {}", eventId);
@@ -88,12 +88,12 @@ public class SyncUserRoleCdcServiceImpl implements SyncUserRoleCdcService {
     }
 
     private Result<UserRoleEntity> processDelete(TiCdcEvent<UserRoleCdcEvent> event) {
-        if (event.old() == null || event.old().isEmpty()) {
+        if (event.deletedRow() == null) {
             log.error("Delete UserRole CDC event without old data");
             throw new BusinessException("Delete event without old data");
         }
 
-        Long userRoleId = event.old().getFirst().id();
+        Long userRoleId = event.deletedRow().id();
 
         Result<Void> result = deleteUserRole.execute(userRoleId);
 

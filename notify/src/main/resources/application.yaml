@@ -26,6 +26,10 @@ application:
   timezone: America/Sao_Paulo
   default-language: en-US
 
+app:
+  snowflake:
+    worker-id: ${SNOWFLAKE_WORKER_ID:3} # Unique per running instance, including the other services
+
 spring:
   mail:
     host: mailpit
@@ -40,9 +44,9 @@ spring:
     init:
       mode: always
   datasource:
-    url: jdbc:mysql://localhost:3306/notify_db
-    username: root
-    password:
+    url: ${DATASOURCE_URL:jdbc:mysql://localhost:3306/notify_db}
+    username: ${DATASOURCE_USERNAME:root}
+    password: ${DATASOURCE_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   application:

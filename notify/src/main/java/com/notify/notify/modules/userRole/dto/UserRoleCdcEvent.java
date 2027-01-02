@@ -1,5 +1,6 @@
 package com.notify.notify.modules.userRole.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.notify.notify.utils.base.cdc.BaseCdcEvent;
 import java.time.LocalDateTime;
 
@@ -8,8 +9,8 @@ public record UserRoleCdcEvent(
         Long userId,
         Long roleId,
         Long assignedByUserId,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt,
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime updatedAt
 ) implements BaseCdcEvent {
 
     public UserRoleCdcEvent {

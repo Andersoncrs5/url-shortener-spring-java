@@ -42,7 +42,7 @@ public class SyncUserCdcServiceImpl implements SyncUserCdcService {
             TiCdcEvent<UserCdcEvent> event
     ) {
 
-        String eventId = event.table() + ":" + event.ts() + ":" + event.es();
+        String eventId = event.deduplicationKey();
 
         if (redis.exists(eventId)) {
             log.debug("Ignoring duplicated CDC event: {}", eventId);
@@ -121,7 +121,7 @@ public class SyncUserCdcServiceImpl implements SyncUserCdcService {
     private Result<UserEntity> processDelete(
             TiCdcEvent<UserCdcEvent> event
     ) {
-        if (event.old() == null || event.old().isEmpty()) {
+        if (event.deletedRow() == null) {
 
             log.error(
                     "Delete CDC event without old data"
@@ -132,7 +132,7 @@ public class SyncUserCdcServiceImpl implements SyncUserCdcService {
             );
         }
 
-        Long userId = event.old().getFirst().id();
+        Long userId = event.deletedRow().id();
 
         Result<Void> result = deleteUserById.execute(userId);
 

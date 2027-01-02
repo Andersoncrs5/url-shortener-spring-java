@@ -63,10 +63,8 @@ public class SyncUserCdcServiceImplTest extends BaseServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(mockEvent.table()).thenReturn("users");
-        when(mockEvent.ts()).thenReturn(123456789L);
-        when(mockEvent.es()).thenReturn(1L);
         eventId = "users:123456789:1";
+        when(mockEvent.deduplicationKey()).thenReturn(eventId);
 
         userEntity = new UserEntity();
         userEntity.setEmail("test@notify.com");
@@ -169,7 +167,7 @@ public class SyncUserCdcServiceImplTest extends BaseServiceTest {
             when(mockEvent.isDelete()).thenReturn(true);
 
             when(mockUserCdcEvent.id()).thenReturn(999L);
-            when(mockEvent.old()).thenReturn(List.of(mockUserCdcEvent));
+            when(mockEvent.deletedRow()).thenReturn(mockUserCdcEvent);
             when(deleteUserById.execute(999L)).thenReturn(Result.success());
 
             // Act
@@ -188,7 +186,6 @@ public class SyncUserCdcServiceImplTest extends BaseServiceTest {
             when(mockEvent.isInsert()).thenReturn(false);
             when(mockEvent.isUpdate()).thenReturn(false);
             when(mockEvent.isDelete()).thenReturn(true);
-            when(mockEvent.old()).thenReturn(Collections.emptyList());
 
             // Act & Assert
             BusinessException exception = assertThrows(BusinessException.class, () -> {

@@ -1,9 +1,10 @@
 package com.notify.notify;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
-import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.mysql.MySQLContainer;
@@ -35,14 +36,17 @@ public class TestContainersConfiguration {
 	}
 
 	@Bean
-	GenericContainer<?> mailpitContainer(DynamicPropertyRegistry registry) {
-		GenericContainer<?> container = new GenericContainer<>(DockerImageName.parse("axllent/mailpit:latest"))
+	GenericContainer<?> mailpitContainer() {
+		return new GenericContainer<>(DockerImageName.parse("axllent/mailpit:latest"))
 				.withExposedPorts(1025, 8025);
+	}
 
-		registry.add("spring.mail.host", container::getHost);
-		registry.add("spring.mail.port", () -> container.getMappedPort(1025));
-
-		return container;
+	@Bean
+	DynamicPropertyRegistrar mailpitContainerProperties(@Qualifier("mailpitContainer") GenericContainer<?> mailpit) {
+		return registry -> {
+			registry.add("spring.mail.host", mailpit::getHost);
+			registry.add("spring.mail.port", () -> mailpit.getMappedPort(1025));
+		};
 	}
 
 }
