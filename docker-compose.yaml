@@ -3,6 +3,11 @@ services:
     environment:
       - OTEL_METRICS_EXPORTER=none
       - OTEL_LOGS_EXPORTER=none
+      - JWT_SECRET=${JWT_SECRET:?Create the .env file from .env.example}
+      - MONGODB_URI=${MONGODB_URI:-mongodb://root:root@mongodb_read_api:27017/admin?authSource=admin&replicaSet=rs0}
+      - SNOWFLAKE_WORKER_ID=2
+      - GEOIP_DATABASE_PATH=/data/geoip/GeoLite2-City.mmdb
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
     build:
       context: ./api
       dockerfile: Dockerfile
@@ -28,6 +33,7 @@ services:
         condition: service_completed_successfully
     volumes:
       - ./api/logs:/var/log/spring
+      - ./geoip:/data/geoip:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
       interval: 15s
@@ -42,6 +48,15 @@ services:
       - OTEL_LOGS_EXPORTER=none
       - OTEL_METRICS_EXPORTER=none
       - OTEL_TRACES_EXPORTER=otlp
+      - JWT_SECRET=${JWT_SECRET:?Create the .env file from .env.example}
+      - SUPER_ADMIN_NAME=${SUPER_ADMIN_NAME:-superadm}
+      - SUPER_ADMIN_EMAIL=${SUPER_ADMIN_EMAIL:-superadm@gmail.com}
+      - SUPER_ADMIN_PASSWORD=${SUPER_ADMIN_PASSWORD:?Create the .env file from .env.example}
+      - DATASOURCE_USERNAME=${DATASOURCE_USERNAME:-root}
+      - DATASOURCE_PASSWORD=${DATASOURCE_PASSWORD:-}
+      - SNOWFLAKE_WORKER_ID=1
+      - SHORT_URL_BASE_URL=${SHORT_URL_BASE_URL:-http://localhost:8888/v1/url/r}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
     build:
       context: ./demo
       dockerfile: Dockerfile

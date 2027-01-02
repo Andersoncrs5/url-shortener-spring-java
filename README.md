@@ -463,6 +463,14 @@ git clone <repository-url>
 cd url-shortener
 ```
 
+Create the `.env` file and fill in `JWT_SECRET` and `SUPER_ADMIN_PASSWORD` (the environment does not start without them):
+
+```bash
+cp .env.example .env
+```
+
+Optional: to fill in the country, region and city of the clicks, put the free [GeoLite2 City](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) database in `geoip/GeoLite2-City.mmdb`. Without it everything works, only the location stays empty.
+
 Start the infrastructure:
 
 ```bash
