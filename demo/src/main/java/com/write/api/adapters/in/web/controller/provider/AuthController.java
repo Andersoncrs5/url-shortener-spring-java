@@ -1,5 +1,6 @@
 package com.write.api.adapters.in.web.controller.provider;
 
+import com.write.api.application.dto.auth.RefreshTokenDTO;
 import com.write.api.adapters.in.web.controller.docs.AuthControllerDocs;
 import com.write.api.adapters.in.web.shared.annotations.RestApiController;
 import com.write.api.adapters.in.web.shared.response.ResponseHttp;
@@ -84,10 +85,10 @@ public class AuthController implements AuthControllerDocs {
 
     @Override
     public ResponseEntity<ResponseHttp<?>> refreshToken(
-            String refreshToken,
+            RefreshTokenDTO dto,
             String idempotencyKey
     ) {
-        Result<AuthTokenResponseDTO> result = this.refreshTokenUseCase.execute(refreshToken);
+        Result<AuthTokenResponseDTO> result = this.refreshTokenUseCase.execute(dto.refreshToken());
 
         if (result.isFailure()) {
             return ResponseEntity

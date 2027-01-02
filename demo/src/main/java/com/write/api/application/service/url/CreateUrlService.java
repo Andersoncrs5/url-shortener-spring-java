@@ -1,5 +1,6 @@
 package com.write.api.application.service.url;
 
+import java.util.Set;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.url.UrlCreatedEvent;
 import com.write.api.application.dto.url.CreateUrlDTO;
@@ -34,6 +35,10 @@ import java.util.regex.Pattern;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class CreateUrlService implements CreateUrlUseCase {
 
+    private static final Set<String> RESERVED_ALIASES = Set.of(
+            "admin", "analytics", "actuator", "internal", "login", "logout", "register", "swagger", "swagger-ui"
+    );
+
     CreateUrlMapper mapper;
     IUrlRepository repository;
     PasswordEncoder passwordEncoder;
@@ -44,14 +49,23 @@ public class CreateUrlService implements CreateUrlUseCase {
     @ResultTransaction
     @TrackExecutionTime("url.create")
     public Result<UrlModel> execute(CreateUrlDTO dto, Long userId) {
-        long id = idGen.nextId();
-        String shortCode = Base62.encode(id);
+        boolean hasAlias = dto.customAlias() != null;
+
+        if (hasAlias && RESERVED_ALIASES.contains(dto.customAlias().toLowerCase())) {
+            return Result.failure(409, "Short code " + dto.customAlias() + " is reserved");
+        }
+
+        if (dto.accessType() == UrlAccessTypeEnum.PASSWORD_PROTECTED && dto.password() == null) {
+            return Result.failure(400, "Password is required when access type is PASSWORD_PROTECTED");
+        }
+
+        String shortCode = hasAlias ? dto.customAlias() : Base62.encode(idGen.nextId());
 
         UrlModel model = mapper.toModel(dto);
         model.setUserId(userId);
         model.setShortCode(shortCode);
         model.setStatus(UrlStatusEnum.ACTIVE);
-        model.setCustomAlias(false);
+        model.setCustomAlias(hasAlias);
 
         if (dto.password() != null) {
             model.setPasswordHash(passwordEncoder.encode(dto.password()));

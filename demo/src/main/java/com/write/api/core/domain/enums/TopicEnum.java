@@ -13,6 +13,7 @@ public enum TopicEnum {
     URL_REDIRECT_RULE_CREATED("url.redirect.rule.created"),
     URL_REDIRECT_RULE_DELETED("url.redirect.rule.deleted"),
 
+    URL_CLICKED("url.clicked"),
     URL_CREATED("url.created"),
     URL_DELETED("url.deleted"),
     URL_UPDATED("url.updated"),

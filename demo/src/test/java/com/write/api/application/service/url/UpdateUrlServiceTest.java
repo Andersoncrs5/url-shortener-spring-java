@@ -118,7 +118,7 @@ class UpdateUrlServiceTest extends BaseServiceTest {
         when(outbox.execute(any(CreateOutboxEventCommand.class)))
                 .thenReturn(Result.success(null, 201));
 
-        Result<UrlModel> result = service.execute(id, dto);
+        Result<UrlModel> result = service.execute(id, dto, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isTrue();
@@ -191,7 +191,7 @@ class UpdateUrlServiceTest extends BaseServiceTest {
         when(repository.save(any(UrlModel.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(outbox.execute(any(CreateOutboxEventCommand.class))).thenReturn(Result.success(null, 201));
 
-        Result<UrlModel> result = service.execute(id, dtoWithoutPassword);
+        Result<UrlModel> result = service.execute(id, dtoWithoutPassword, 7L);
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(200);
@@ -209,7 +209,7 @@ class UpdateUrlServiceTest extends BaseServiceTest {
     void shouldReturn404WhenUrlNotFound() {
         when(repository.findById(id)).thenReturn(Optional.empty());
 
-        Result<UrlModel> result = service.execute(id, dto);
+        Result<UrlModel> result = service.execute(id, dto, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isFailure()).isTrue();
@@ -232,7 +232,7 @@ class UpdateUrlServiceTest extends BaseServiceTest {
                         new RuntimeException("uk_urls_short_code")
                 ));
 
-        Result<UrlModel> result = service.execute(id, dto);
+        Result<UrlModel> result = service.execute(id, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(409);
@@ -256,7 +256,7 @@ class UpdateUrlServiceTest extends BaseServiceTest {
                         new RuntimeException("fk_urls_user")
                 ));
 
-        Result<UrlModel> result = service.execute(id, dto);
+        Result<UrlModel> result = service.execute(id, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(404);
@@ -275,7 +275,7 @@ class UpdateUrlServiceTest extends BaseServiceTest {
                         new RuntimeException("Column 'title' cannot be null")
                 ));
 
-        Result<UrlModel> result = service.execute(id, dto);
+        Result<UrlModel> result = service.execute(id, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(400);
@@ -293,7 +293,7 @@ class UpdateUrlServiceTest extends BaseServiceTest {
                         new RuntimeException("Data too long for column 'title'")
                 ));
 
-        Result<UrlModel> result = service.execute(id, dto);
+        Result<UrlModel> result = service.execute(id, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(400);
@@ -312,7 +312,7 @@ class UpdateUrlServiceTest extends BaseServiceTest {
         when(repository.save(any(UrlModel.class)))
                 .thenThrow(new DataIntegrityViolationException("integrity", root));
 
-        Result<UrlModel> result = service.execute(id, dto);
+        Result<UrlModel> result = service.execute(id, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(400);
@@ -326,7 +326,7 @@ class UpdateUrlServiceTest extends BaseServiceTest {
         when(repository.save(any(UrlModel.class)))
                 .thenThrow(new RuntimeException("unexpected"));
 
-        assertThatThrownBy(() -> service.execute(id, dto))
+        assertThatThrownBy(() -> service.execute(id, dto, 7L))
                 .isInstanceOf(InternalServerErrorException.class)
                 .hasMessage("unexpected");
 

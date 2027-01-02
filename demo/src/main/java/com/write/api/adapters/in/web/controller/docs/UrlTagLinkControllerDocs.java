@@ -10,7 +10,7 @@ import com.write.api.application.dto.urlTagLink.UrlTagLinkDTO;
 import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.shared.validation.snowflake.IsId;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -26,7 +26,7 @@ public interface UrlTagLinkControllerDocs {
 
     @Idempotent
     @PostMapping
-    @RateLimiter(name = "create")
+    @RateLimited("create")
     @Operation(
             summary = "Link tag to URL",
             description = """
@@ -123,7 +123,7 @@ public interface UrlTagLinkControllerDocs {
 
     @Idempotent
     @DeleteMapping("/{id}")
-    @RateLimiter(name = "delete")
+    @RateLimited("delete")
     @Operation(
             summary = "Delete URL tag link",
             description = """
@@ -189,12 +189,13 @@ public interface UrlTagLinkControllerDocs {
                     example = "6f1a4d93-8d3d-4c4f-9f0a-3b8f4c0d1234"
             )
             @RequestHeader("X-Idempotency-Key")
-            String idempotencyKey
+            String idempotencyKey,
+            @AuthenticationPrincipal UserPrincipal principal
     );
 
     @Idempotent
     @PatchMapping("/{id}")
-    @RateLimiter(name = "update")
+    @RateLimited("update")
     @Operation(
             summary = "Update URL tag link",
             description = """
@@ -284,6 +285,7 @@ public interface UrlTagLinkControllerDocs {
                     example = "6f1a4d93-8d3d-4c4f-9f0a-3b8f4c0d1234"
             )
             @RequestHeader("X-Idempotency-Key")
-            String idempotencyKey
+            String idempotencyKey,
+            @AuthenticationPrincipal UserPrincipal principal
     );
 }

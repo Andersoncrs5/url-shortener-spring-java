@@ -1,5 +1,6 @@
 package com.write.api.application.service.urlRedirectRule;
 
+import com.write.api.ports.in.permission.CheckUrlPermissionUseCase;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.urlRedirectRule.UrlRedirectRuleCreatedEvent;
 import com.write.api.application.dto.urlRedirectRule.CreateUrlRedirectRuleDTO;
@@ -31,11 +32,15 @@ public class CreateUrlRedirectRuleService implements CreateUrlRedirectRuleUseCas
     CreateUrlRedirectRuleServiceMapper mapper;
     SnowflakeIdGenerator idGen;
     CreateOutboxEventUseCase outbox;
+    CheckUrlPermissionUseCase urlPermission;
 
     @Override
     @ResultTransaction
     @TrackExecutionTime("url.redirect.create")
-    public Result<UrlRedirectRuleModel> execute(CreateUrlRedirectRuleDTO dto) {
+    public Result<UrlRedirectRuleModel> execute(CreateUrlRedirectRuleDTO dto, Long userId) {
+        Result<Void> permission = urlPermission.execute(dto.urlId(), userId);
+        if (permission.isFailure()) return Result.failure(permission.getErrors(), permission.getStatusCode());
+
         int count = repository.countByUrlId(dto.urlId());
 
         if (count >= 50) {

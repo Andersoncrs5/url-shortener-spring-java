@@ -1,5 +1,6 @@
 package com.write.api.application.service.urlTagLink;
 
+import com.write.api.ports.in.permission.CheckUrlPermissionUseCase;
 import com.write.api.application.dto.urlTagLink.CreateUrlTagLinkDTO;
 import com.write.api.application.mapper.urlTagLink.CreateUrlTagLinkMapper;
 import com.write.api.application.shared.Result;
@@ -23,11 +24,15 @@ public class CreateUrlTagLinkService implements CreateUrlTagLinkUseCase {
 
     CreateUrlTagLinkMapper mapper;
     IUrlTagLinkRepository repository;
+    CheckUrlPermissionUseCase urlPermission;
 
     @Override
     @ResultTransaction
     @TrackExecutionTime("url.tag.link.create")
     public Result<UrlTagLinkModel> execute(CreateUrlTagLinkDTO dto, Long userId) {
+        Result<Void> permission = urlPermission.execute(dto.urlId(), userId);
+        if (permission.isFailure()) return Result.failure(permission.getErrors(), permission.getStatusCode());
+
         UrlTagLinkModel link = mapper.toModel(dto);
         link.setCreatedBy(userId);
 

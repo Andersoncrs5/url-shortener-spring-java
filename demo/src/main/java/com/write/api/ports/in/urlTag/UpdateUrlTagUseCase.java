@@ -6,5 +6,5 @@ import com.write.api.core.domain.model.UrlTagModel;
 import com.write.api.shared.validation.snowflake.IsId;
 
 public interface UpdateUrlTagUseCase {
-    Result<UrlTagModel> execute(@IsId Long id, UpdateUrlTagDTO dto);
+    Result<UrlTagModel> execute(@IsId Long id, UpdateUrlTagDTO dto, @IsId Long userId);
 }

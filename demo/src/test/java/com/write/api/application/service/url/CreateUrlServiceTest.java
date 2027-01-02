@@ -63,7 +63,8 @@ class CreateUrlServiceTest extends BaseServiceTest {
                 "example.com",
                 UrlAccessTypeEnum.PUBLIC,
                 "12345678",
-                LocalDateTime.now().plusDays(7)
+                LocalDateTime.now().plusDays(7),
+                null
         );
 
         mappedUrl = new UrlModel();
@@ -153,7 +154,8 @@ class CreateUrlServiceTest extends BaseServiceTest {
                 dto.domain(),
                 dto.accessType(),
                 null,
-                dto.expiresAt()
+                dto.expiresAt(),
+                null
         );
 
         UrlModel mappedWithoutPassword = new UrlModel();

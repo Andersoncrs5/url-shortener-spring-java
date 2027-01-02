@@ -100,7 +100,7 @@ class CreateUrlRedirectRuleServiceTest extends BaseServiceTest {
 
 
         Result<UrlRedirectRuleModel> result =
-                service.execute(dto);
+                service.execute(dto, 7L);
 
 
         assertThat(result.isSuccess())
@@ -168,7 +168,7 @@ class CreateUrlRedirectRuleServiceTest extends BaseServiceTest {
 
 
         Result<UrlRedirectRuleModel> result =
-                service.execute(dto);
+                service.execute(dto, 7L);
 
 
         assertThat(result.isFailure())
@@ -210,7 +210,7 @@ class CreateUrlRedirectRuleServiceTest extends BaseServiceTest {
 
 
         Result<UrlRedirectRuleModel> result =
-                service.execute(dto);
+                service.execute(dto, 7L);
 
 
         assertThat(result.isFailure())
@@ -246,7 +246,7 @@ class CreateUrlRedirectRuleServiceTest extends BaseServiceTest {
 
 
         Result<UrlRedirectRuleModel> result =
-                service.execute(dto);
+                service.execute(dto, 7L);
 
 
         assertThat(result.isFailure())
@@ -276,7 +276,7 @@ class CreateUrlRedirectRuleServiceTest extends BaseServiceTest {
                 );
 
 
-        assertThatThrownBy(() -> service.execute(dto))
+        assertThatThrownBy(() -> service.execute(dto, 7L))
                 .isInstanceOf(InternalServerErrorException.class)
                 .hasMessage("boom");
     }
@@ -308,7 +308,7 @@ class CreateUrlRedirectRuleServiceTest extends BaseServiceTest {
 
 
         Result<UrlRedirectRuleModel> result =
-                service.execute(dto);
+                service.execute(dto, 7L);
 
 
         assertThat(result.isFailure())

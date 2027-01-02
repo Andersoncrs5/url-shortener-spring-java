@@ -1,5 +1,7 @@
 package com.write.api.application.dto.urlRedirectRule;
 
+import jakarta.validation.constraints.Pattern;
+import com.write.api.shared.validation.url.PublicHttpUrl;
 import com.write.api.core.domain.enums.BrowserEnum;
 import com.write.api.core.domain.enums.ContinentEnum;
 import com.write.api.core.domain.enums.MatchTypeEnum;
@@ -37,6 +39,8 @@ public record UpdateUrlRedirectRuleDTO(
                 max = 2048,
                 message = "Redirect URL must not exceed 2048 characters"
         )
+        @Pattern(regexp = ".*\\S.*", message = "Redirect URL cannot be blank")
+        @PublicHttpUrl
         String redirectUrl,
 
         @Min(

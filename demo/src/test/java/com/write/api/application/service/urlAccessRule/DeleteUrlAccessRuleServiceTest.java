@@ -53,7 +53,7 @@ class DeleteUrlAccessRuleServiceTest extends BaseServiceTest {
         when(repository.deleteById(rule.getId())).thenReturn(1);
         when(outbox.execute(any(CreateOutboxEventCommand.class))).thenReturn(Result.success());
 
-        Result<Void> result = service.execute(rule.getId());
+        Result<Void> result = service.execute(rule.getId(), 7L);
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(200);
@@ -78,7 +78,7 @@ class DeleteUrlAccessRuleServiceTest extends BaseServiceTest {
     void shouldReturn404WhenRuleDoesNotExist() {
         when(repository.findById(rule.getId())).thenReturn(Optional.empty());
 
-        Result<Void> result = service.execute(rule.getId());
+        Result<Void> result = service.execute(rule.getId(), 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(404);
@@ -95,7 +95,7 @@ class DeleteUrlAccessRuleServiceTest extends BaseServiceTest {
         when(repository.deleteById(rule.getId())).thenReturn(1);
         when(outbox.execute(any(CreateOutboxEventCommand.class))).thenReturn(Result.failure(500, "Failed to create outbox event"));
 
-        Result<Void> result = service.execute(rule.getId());
+        Result<Void> result = service.execute(rule.getId(), 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(500);
@@ -111,7 +111,7 @@ class DeleteUrlAccessRuleServiceTest extends BaseServiceTest {
         when(repository.findById(rule.getId())).thenReturn(Optional.of(rule));
         when(repository.deleteById(rule.getId())).thenReturn(0);
 
-        Result<Void> result = service.execute(rule.getId());
+        Result<Void> result = service.execute(rule.getId(), 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(404);

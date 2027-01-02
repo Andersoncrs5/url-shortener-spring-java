@@ -11,7 +11,7 @@ import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.api.key.ApiKey;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.shared.validation.snowflake.IsId;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -30,7 +30,7 @@ public interface ApiKeyControllerDocs {
     @ApiKey
     @ResponseStatus(HttpStatus.OK)
     @GetMapping("/test")
-    @RateLimiter(name = "test")
+    @RateLimited("test")
     @Operation(
             summary = "",
             description = ""
@@ -48,7 +48,7 @@ public interface ApiKeyControllerDocs {
     @Idempotent
     @PostMapping
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
-    @RateLimiter(name = "create")
+    @RateLimited("create")
     @Operation(
             summary = "Create API Key",
             description = """
@@ -149,7 +149,7 @@ public interface ApiKeyControllerDocs {
     @Idempotent
     @PatchMapping("/{id}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
-    @RateLimiter(name = "update")
+    @RateLimited("update")
     @Operation(
             summary = "Update API Key",
             description = """
@@ -255,7 +255,7 @@ public interface ApiKeyControllerDocs {
 
     @Idempotent
     @DeleteMapping("/{id}")
-    @RateLimiter(name = "delete")
+    @RateLimited("delete")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     @Operation(
             summary = "Delete API Key",

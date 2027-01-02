@@ -51,7 +51,8 @@ class CreateUrlFromApiKeyServiceTest extends BaseServiceTest {
                 "example.com",
                 UrlAccessTypeEnum.PUBLIC,
                 null,
-                LocalDateTime.now().plusDays(7)
+                LocalDateTime.now().plusDays(7),
+                null
         );
 
         apiKey = new ApiKeyModel();

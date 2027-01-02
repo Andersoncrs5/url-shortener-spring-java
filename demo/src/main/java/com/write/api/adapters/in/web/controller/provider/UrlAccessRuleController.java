@@ -57,7 +57,7 @@ public class UrlAccessRuleController implements UrlAccessRuleControllerDocs {
             String idempotencyKey,
             UserPrincipal principal
     ) {
-        var result = updateUrlAccessRule.execute(dto, id);
+        var result = updateUrlAccessRule.execute(dto, id, principal.getId());
 
         if (result.isFailure()) {
             return ResponseEntity
@@ -81,7 +81,7 @@ public class UrlAccessRuleController implements UrlAccessRuleControllerDocs {
             String idempotencyKey,
             UserPrincipal principal
     ) {
-        Result<Void> result = deleteUrlAccessRuleUseCase.execute(id);
+        Result<Void> result = deleteUrlAccessRuleUseCase.execute(id, principal.getId());
 
         if (result.isFailure()) {
             return ResponseEntity

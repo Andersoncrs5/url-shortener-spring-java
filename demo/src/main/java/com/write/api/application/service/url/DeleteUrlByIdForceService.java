@@ -1,5 +1,6 @@
 package com.write.api.application.service.url;
 
+import com.write.api.ports.in.permission.CheckUrlPermissionUseCase;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.url.UrlDeleteEvent;
 import com.write.api.application.shared.Result;
@@ -25,6 +26,17 @@ public class DeleteUrlByIdForceService implements DeleteUrlByIdForceUseCase {
 
     IUrlRepository repository;
     CreateOutboxEventUseCase outbox;
+    CheckUrlPermissionUseCase urlPermission;
+
+    @Override
+    @ResultTransaction
+    @TrackExecutionTime("url.delete.force.user")
+    public Result<Void> execute(Long id, Long userId) {
+        Result<Void> permission = urlPermission.execute(id, userId);
+        if (permission.isFailure()) return Result.failure(permission.getErrors(), permission.getStatusCode());
+
+        return this.execute(id);
+    }
 
     @Override
     @ResultTransaction

@@ -38,7 +38,7 @@ public class LoginUserService implements LoginUserUseCase {
     CreateOutboxEventUseCase outbox;
 
     @Override
-    @ResultTransaction
+    @ResultTransaction(rollbackOnFailure = false) // The attempts must be saved even when the login fails
     @TrackExecutionTime("auth.login")
     public Result<AuthTokenResponseDTO> login(LoginUserDTO dto) {
         UserModel user = repository.findByEmailIgnoreCase(dto.email()).orElse(null);
@@ -49,6 +49,12 @@ public class LoginUserService implements LoginUserUseCase {
 
         if (user.getBlockedAt() != null && user.getBlockedAt().isAfter(LocalDateTime.now())) {
             return Result.failure(423, "User blocked");
+        }
+
+        if (user.getBlockedAt() != null) {
+            // The block is over, so the count starts again
+            user.setBlockedAt(null);
+            user.setAttemptsLoginFailed(0);
         }
 
         boolean matches = passwordEncoder.matches(dto.password(), user.getPasswordHash());

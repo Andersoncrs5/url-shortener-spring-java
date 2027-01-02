@@ -27,7 +27,7 @@ public class RefreshTokenService implements RefreshTokenUseCase {
     @ResultTransaction
     @TrackExecutionTime("auth.refresh.token")
     public Result<AuthTokenResponseDTO> execute(String refreshToken) {
-        Result<String> validated = this.service.validateTokenV2(refreshToken);
+        Result<String> validated = this.service.validateRefreshToken(refreshToken);
         if (validated.isFailure()) return Result.failure(validated.getStatusCode(), validated.getMessage());
 
         UserModel user = this.repository.findByRefreshToken(refreshToken).orElse(null);

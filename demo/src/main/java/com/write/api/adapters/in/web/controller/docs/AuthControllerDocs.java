@@ -1,5 +1,6 @@
 package com.write.api.adapters.in.web.controller.docs;
 
+import com.write.api.application.dto.auth.RefreshTokenDTO;
 import com.write.api.adapters.in.web.controller.docs.swagger.ResponseAuthTokens;
 import com.write.api.adapters.in.web.controller.docs.swagger.ResponseValidString;
 import com.write.api.adapters.in.web.controller.docs.swagger.ResponseValidationError;
@@ -10,7 +11,7 @@ import com.write.api.application.dto.user.LoginUserDTO;
 import com.write.api.application.shared.validation.ValidationErrorResponse;
 import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -116,7 +117,7 @@ public interface AuthControllerDocs {
             )
     })
     @PostMapping("/login")
-    @RateLimiter(name = "login")
+    @RateLimited("login")
     ResponseEntity<ResponseHttp<AuthTokenResponseDTO>> login(
             @Valid @RequestBody LoginUserDTO dto,
 
@@ -215,7 +216,7 @@ public interface AuthControllerDocs {
             )
     })
     @PostMapping("/register")
-    @RateLimiter(name = "create")
+    @RateLimited("register")
     ResponseEntity<ResponseHttp<AuthTokenResponseDTO>> register(
             @Valid @RequestBody CreateUserDTO dto,
 
@@ -230,7 +231,7 @@ public interface AuthControllerDocs {
 
     @Idempotent
     @GetMapping("/logout")
-    @RateLimiter(name = "logout")
+    @RateLimited("logout")
     @Operation(
             summary = "Logout user",
             description = """
@@ -391,10 +392,10 @@ public interface AuthControllerDocs {
                     )
             )
     })
-    @GetMapping("/refresh-token/{refreshToken}")
-    @RateLimiter(name = "refresh-token")
+    @PostMapping("/refresh-token")
+    @RateLimited("refresh-token")
     ResponseEntity<ResponseHttp<?>> refreshToken(
-            @PathVariable @NotBlank String refreshToken,
+            @RequestBody @Valid RefreshTokenDTO dto,
             @Parameter(
                     description = "Unique key used to guarantee idempotency and avoid duplicate API Key creation",
                     required = true,

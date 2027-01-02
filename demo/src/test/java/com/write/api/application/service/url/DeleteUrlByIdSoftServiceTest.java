@@ -50,7 +50,7 @@ class DeleteUrlByIdSoftServiceTest extends BaseServiceTest {
         when(repository.findById(id)).thenReturn(Optional.of(url));
         when(repository.save(any(UrlModel.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Result<Void> result = service.execute(id);
+        Result<Void> result = service.execute(id, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isTrue();
@@ -77,7 +77,7 @@ class DeleteUrlByIdSoftServiceTest extends BaseServiceTest {
     void shouldReturn404WhenUrlNotFound() {
         when(repository.findById(id)).thenReturn(Optional.empty());
 
-        Result<Void> result = service.execute(id);
+        Result<Void> result = service.execute(id, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isFailure()).isTrue();
@@ -97,7 +97,7 @@ class DeleteUrlByIdSoftServiceTest extends BaseServiceTest {
         when(repository.findById(id)).thenReturn(Optional.of(url));
         when(repository.save(any(UrlModel.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.execute(id);
+        service.execute(id, 7L);
 
         ArgumentCaptor<UrlModel> captor = ArgumentCaptor.forClass(UrlModel.class);
         verify(repository).save(captor.capture());

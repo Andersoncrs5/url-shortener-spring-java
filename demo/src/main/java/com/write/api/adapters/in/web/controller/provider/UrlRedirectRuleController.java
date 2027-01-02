@@ -1,5 +1,6 @@
 package com.write.api.adapters.in.web.controller.provider;
 
+import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.adapters.in.web.controller.docs.UrlRedirectRuleControllerDocs;
 import com.write.api.adapters.in.web.mapper.UrlRedirectRuleMapper;
 import com.write.api.adapters.in.web.shared.annotations.RestApiController;
@@ -31,9 +32,10 @@ public class UrlRedirectRuleController implements UrlRedirectRuleControllerDocs 
     public ResponseEntity<ResponseHttp<UrlRedirectRuleDTO>> update(
             Long id,
             UpdateUrlRedirectRuleDTO dto,
-            String idempotencyKey
+            String idempotencyKey,
+            UserPrincipal principal
     ) {
-        Result<UrlRedirectRuleModel> result = updateUrlRedirectRule.execute(id, dto);
+        Result<UrlRedirectRuleModel> result = updateUrlRedirectRule.execute(id, dto, principal.getId());
 
         if (result.isFailure()) {
             return ResponseEntity
@@ -54,9 +56,10 @@ public class UrlRedirectRuleController implements UrlRedirectRuleControllerDocs 
     @Override
     public ResponseEntity<ResponseHttp<?>> delete(
             Long id,
-            String idempotencyKey
+            String idempotencyKey,
+            UserPrincipal principal
     ) {
-        Result<Void> result = deleteUrlRedirectRule.execute(id);
+        Result<Void> result = deleteUrlRedirectRule.execute(id, principal.getId());
         if (result.isFailure()) {
             return ResponseEntity
                     .status(result.getStatusCode())
@@ -76,9 +79,10 @@ public class UrlRedirectRuleController implements UrlRedirectRuleControllerDocs 
     @Override
     public ResponseEntity<ResponseHttp<UrlRedirectRuleDTO>> create(
             CreateUrlRedirectRuleDTO dto,
-            String idempotencyKey
+            String idempotencyKey,
+            UserPrincipal principal
     ) {
-        Result<UrlRedirectRuleModel> result = createUrlRedirectRule.execute(dto);
+        Result<UrlRedirectRuleModel> result = createUrlRedirectRule.execute(dto, principal.getId());
 
         if (result.isFailure()) {
             return ResponseEntity

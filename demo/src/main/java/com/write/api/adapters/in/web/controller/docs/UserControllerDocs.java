@@ -7,7 +7,7 @@ import com.write.api.adapters.in.web.shared.response.ResponseHttp;
 import com.write.api.application.dto.user.UpdateUserDTO;
 import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -26,7 +26,7 @@ public interface UserControllerDocs {
 
     @Idempotent
     @DeleteMapping
-    @RateLimiter(name = "create")
+    @RateLimited("create")
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
@@ -62,7 +62,7 @@ public interface UserControllerDocs {
 
     @Idempotent
     @PatchMapping
-    @RateLimiter(name = "update")
+    @RateLimited("update")
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",

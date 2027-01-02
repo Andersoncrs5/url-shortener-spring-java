@@ -7,7 +7,7 @@ import com.write.api.adapters.in.web.shared.response.ResponseHttp;
 import com.write.api.application.dto.userRole.CreateUserRoleDTO;
 import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -61,7 +61,7 @@ public interface UserRoleControllerDocs {
     @Idempotent
     @PostMapping("/add-role")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
-    @RateLimiter(name = "create")
+    @RateLimited("create")
     ResponseEntity<ResponseHttp<?>> create(
             @Valid @RequestBody CreateUserRoleDTO dto,
             @Parameter(
@@ -110,7 +110,7 @@ public interface UserRoleControllerDocs {
     @Idempotent
     @DeleteMapping("/remove-role/{id}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
-    @RateLimiter(name = "delete")
+    @RateLimited("delete")
     ResponseEntity<ResponseHttp<?>> delete(
             @Parameter(
                     description = "Unique User Role identifier",

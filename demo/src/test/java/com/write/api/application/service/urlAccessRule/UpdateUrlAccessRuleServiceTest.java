@@ -45,7 +45,7 @@ class UpdateUrlAccessRuleServiceTest extends BaseServiceTest {
         when(repository.save(rule))
                 .thenReturn(rule);
 
-        Result<UrlAccessRuleModel> result = service.execute(dto, id);
+        Result<UrlAccessRuleModel> result = service.execute(dto, id, 7L);
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(200);
@@ -65,7 +65,7 @@ class UpdateUrlAccessRuleServiceTest extends BaseServiceTest {
         when(repository.findById(id))
                 .thenReturn(Optional.empty());
 
-        Result<UrlAccessRuleModel> result = service.execute(dto, id);
+        Result<UrlAccessRuleModel> result = service.execute(dto, id, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(404);
@@ -92,7 +92,7 @@ class UpdateUrlAccessRuleServiceTest extends BaseServiceTest {
         when(repository.save(rule))
                 .thenReturn(rule);
 
-        service.execute(dto, id);
+        service.execute(dto, id, 7L);
 
         verify(mapper, times(1))
                 .update(dto, rule);
@@ -120,7 +120,7 @@ class UpdateUrlAccessRuleServiceTest extends BaseServiceTest {
         when(repository.save(any()))
                 .thenReturn(updated);
 
-        Result<UrlAccessRuleModel> result = service.execute(dto, id);
+        Result<UrlAccessRuleModel> result = service.execute(dto, id, 7L);
 
         assertThat(result.getValue()).isNotNull();
         assertThat(result.getValue().getId()).isEqualTo(id);

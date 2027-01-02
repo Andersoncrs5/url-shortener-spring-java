@@ -62,8 +62,10 @@ This keeps the business logic independent from persistence, messaging, HTTP, and
 * URL access rules
 * URL redirect rules
 * URL tags and tag relationships
-* QR Code support
 * URL expiration and status management
+* Custom alias (`customAlias`, 4 to 20 characters)
+* QR Code of the short URL (`GET /v1/url/{id}/qr-code`, PNG, JPG or SVG)
+* Automatic title and favicon, fetched in background only from public addresses
 
 ### Authentication & Authorization
 
@@ -302,6 +304,25 @@ The service contains dedicated components for:
 * API Key argument resolution
 * CORS configuration
 * Role-based authorization
+
+### Rules
+
+* Only the owner of a resource, or an admin, can change it.
+* The refresh token is sent in the body of `POST /v1/auth/refresh-token` and is not accepted as an access token.
+* After 3 wrong passwords the login is blocked for some time.
+* The rate limit is counted per user or IP in Dragonfly, shared by every instance.
+* `originalUrl`, `faviconUrl` and `redirectUrl` accept only public `http`/`https` addresses.
+
+### Environment variables
+
+| Variable | Description |
+| --- | --- |
+| `JWT_SECRET` | At least 32 characters, same value of the Read API |
+| `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | User created on the first start |
+| `DATASOURCE_URL`, `DATASOURCE_USERNAME`, `DATASOURCE_PASSWORD` | TiDB connection |
+| `SNOWFLAKE_WORKER_ID` | Unique per running instance (default `1`) |
+| `SHORT_URL_BASE_URL` | Public address of the redirect, used in the QR Code |
+| `TRUSTED_PROXIES` | IPs/CIDRs that can inform `X-Forwarded-For` |
 
 ---
 

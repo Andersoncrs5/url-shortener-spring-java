@@ -11,7 +11,6 @@ import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.util.concurrent.TimeUnit;
 
 @Component
 @RequiredArgsConstructor
@@ -20,13 +19,10 @@ public class OutboxPublisherJob {
 
     PublishPendingOutboxEventsUseCase useCase;
 
-    @Scheduled(
-            fixedDelay = 3,
-            timeUnit = TimeUnit.MINUTES
-    )
+    @Scheduled(fixedDelayString = "${app.outbox.publish-delay:5s}")
     @Bulkhead(name = "outbox")
     @TrackExecutionTime("job.outbox.publisher")
-    @SchedulerLock(name = "OutboxPublisherJob", lockAtMostFor = "PT4M", lockAtLeastFor = "PT1M")
+    @SchedulerLock(name = "OutboxPublisherJob", lockAtMostFor = "PT4M", lockAtLeastFor = "PT1S")
     public void publishPendingEvents() {
         useCase.execute();
     }

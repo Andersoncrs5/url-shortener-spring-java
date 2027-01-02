@@ -295,7 +295,8 @@ public class HelperTest {
                 "example.com",
                 UrlAccessTypeEnum.PUBLIC,
                 password,
-                LocalDateTime.now().plusDays(7)
+                LocalDateTime.now().plusDays(7),
+                null
         );
 
         MvcResult result = mockMvc.perform(post(URL)

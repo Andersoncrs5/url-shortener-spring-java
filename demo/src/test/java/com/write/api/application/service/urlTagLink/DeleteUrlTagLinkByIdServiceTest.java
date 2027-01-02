@@ -1,5 +1,7 @@
 package com.write.api.application.service.urlTagLink;
 
+import com.write.api.core.domain.model.UrlTagLinkModel;
+import java.util.Optional;
 import com.write.api.application.service.base.BaseServiceTest;
 import com.write.api.application.shared.Result;
 import com.write.api.ports.out.repository.IUrlTagLinkRepository;
@@ -24,10 +26,11 @@ class DeleteUrlTagLinkByIdServiceTest extends BaseServiceTest {
     void shouldDeleteUrlTagLinkSuccessfully() {
         Long id = 1L;
 
+        when(repository.findById(id)).thenReturn(Optional.of(new UrlTagLinkModel()));
         when(repository.deleteById(id))
                 .thenReturn(1);
 
-        Result<Void> result = service.execute(id);
+        Result<Void> result = service.execute(id, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isTrue();
@@ -35,6 +38,7 @@ class DeleteUrlTagLinkByIdServiceTest extends BaseServiceTest {
         assertThat(result.getStatusCode()).isEqualTo(200);
         assertThat(result.getValue()).isNull();
 
+        verify(repository).findById(id);
         verify(repository).deleteById(id);
         verifyNoMoreInteractions(repository);
     }
@@ -43,10 +47,9 @@ class DeleteUrlTagLinkByIdServiceTest extends BaseServiceTest {
     void shouldReturn404WhenUrlTagLinkNotFound() {
         Long id = 999L;
 
-        when(repository.deleteById(id))
-                .thenReturn(0);
+        when(repository.findById(id)).thenReturn(Optional.empty());
 
-        Result<Void> result = service.execute(id);
+        Result<Void> result = service.execute(id, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isFalse();
@@ -55,7 +58,7 @@ class DeleteUrlTagLinkByIdServiceTest extends BaseServiceTest {
         assertThat(result.getMessage())
                 .isEqualTo("Url Tag link not found");
 
-        verify(repository).deleteById(id);
+        verify(repository).findById(id);
         verifyNoMoreInteractions(repository);
     }
 
@@ -63,17 +66,19 @@ class DeleteUrlTagLinkByIdServiceTest extends BaseServiceTest {
     void shouldPropagateUnexpectedException() {
         Long id = 1L;
 
+        when(repository.findById(id)).thenReturn(Optional.of(new UrlTagLinkModel()));
         when(repository.deleteById(id))
                 .thenThrow(new RuntimeException("database error"));
 
         try {
-            service.execute(id);
+            service.execute(id, 7L);
         } catch (RuntimeException ex) {
 
             assertThat(ex.getMessage())
                     .isEqualTo("database error");
         }
 
+        verify(repository).findById(id);
         verify(repository).deleteById(id);
         verifyNoMoreInteractions(repository);
     }

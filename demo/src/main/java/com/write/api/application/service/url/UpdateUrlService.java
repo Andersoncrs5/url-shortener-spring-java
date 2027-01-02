@@ -1,5 +1,7 @@
 package com.write.api.application.service.url;
 
+import com.write.api.core.domain.enums.UrlAccessTypeEnum;
+import com.write.api.ports.in.permission.CheckUrlPermissionUseCase;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.url.UrlUpdatedEvent;
 import com.write.api.application.dto.url.UpdateUrlDTO;
@@ -28,6 +30,7 @@ import org.springframework.stereotype.Service;
 public class UpdateUrlService implements UpdateUrlUseCase {
 
     IUrlRepository repository;
+    CheckUrlPermissionUseCase urlPermission;
     UpdateUrlMapper mapper;
     PasswordEncoder passwordEncoder;
     CreateOutboxEventUseCase outbox;
@@ -35,17 +38,26 @@ public class UpdateUrlService implements UpdateUrlUseCase {
     @Override
     @ResultTransaction
     @TrackExecutionTime("url.update")
-    public Result<UrlModel> execute(Long id, UpdateUrlDTO dto) {
+    public Result<UrlModel> execute(Long id, UpdateUrlDTO dto, Long userId) {
         UrlModel url = repository.findById(id).orElse(null);
 
         if (url == null) {
             return Result.failure(404, "Url not found");
         }
 
+        Result<Void> permission = urlPermission.execute(id, userId);
+        if (permission.isFailure()) return Result.failure(permission.getErrors(), permission.getStatusCode());
+
         mapper.update(dto, url);
 
         if (dto.password() != null) {
             url.setPasswordHash(passwordEncoder.encode(dto.password()));
+
+            if (dto.accessType() == null) url.setAccessType(UrlAccessTypeEnum.PASSWORD_PROTECTED);
+        }
+
+        if (url.getAccessType() == UrlAccessTypeEnum.PASSWORD_PROTECTED && url.getPasswordHash() == null) {
+            return Result.failure(400, "Password is required when access type is PASSWORD_PROTECTED");
         }
 
         try {

@@ -1,5 +1,6 @@
 package com.write.api.application.service.urlTagLink;
 
+import com.write.api.ports.in.permission.CheckUrlPermissionUseCase;
 import com.write.api.application.dto.urlTagLink.UpdateUrlTagLinkDTO;
 import com.write.api.application.mapper.urlTagLink.UpdateUrlTagLinkMapper;
 import com.write.api.application.shared.Result;
@@ -23,13 +24,17 @@ public class UpdateUrlTagLinkService implements UpdateUrlTagLinkUseCase {
 
     UpdateUrlTagLinkMapper mapper;
     IUrlTagLinkRepository repository;
+    CheckUrlPermissionUseCase urlPermission;
 
     @Override
     @ResultTransaction
     @TrackExecutionTime("url.tag.link.update")
-    public Result<UrlTagLinkModel> execute(UpdateUrlTagLinkDTO dto, Long id) {
+    public Result<UrlTagLinkModel> execute(UpdateUrlTagLinkDTO dto, Long id, Long userId) {
         UrlTagLinkModel link = this.repository.findById(id).orElse(null);
         if (link == null) return Result.failure(404, "Url Tag Link not found");
+
+        Result<Void> permission = urlPermission.execute(link.getUrlId(), userId);
+        if (permission.isFailure()) return Result.failure(permission.getErrors(), permission.getStatusCode());
 
         this.mapper.update(dto, link);
 

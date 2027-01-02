@@ -1,5 +1,8 @@
 package com.write.api.application.dto.url;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Pattern;
+import com.write.api.shared.validation.url.PublicHttpUrl;
 import com.write.api.core.domain.enums.UrlAccessTypeEnum;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotBlank;
@@ -14,6 +17,7 @@ public record CreateUrlDTO(
                 max = 2048,
                 message = "Original URL must not exceed 2048 characters"
         )
+        @PublicHttpUrl
         String originalUrl,
 
         @Size(
@@ -32,6 +36,7 @@ public record CreateUrlDTO(
                 max = 500,
                 message = "Favicon URL must not exceed 500 characters"
         )
+        @PublicHttpUrl
         String faviconUrl,
 
         @Size(
@@ -45,14 +50,29 @@ public record CreateUrlDTO(
 
         @Size(
                 min = 4,
-                max = 255,
-                message = "Password must be between 4 and 255 characters"
+                max = 72,
+                message = "Password must be between 4 and 72 characters"
         )
         String password,
 
         @Future(
                 message = "Expiration date must be in the future"
         )
-        LocalDateTime expiresAt
+        LocalDateTime expiresAt,
+
+        @Size(
+                min = 4,
+                max = 20,
+                message = "Custom alias must be between 4 and 20 characters"
+        )
+        @Pattern(
+                regexp = "^[A-Za-z0-9_-]*$",
+                message = "Custom alias only accepts letters, numbers, hyphen and underscore"
+        )
+        @Schema(
+                description = "Short code chosen by the user. When absent, it is generated.",
+                example = "my-promo"
+        )
+        String customAlias
 ) {
 }

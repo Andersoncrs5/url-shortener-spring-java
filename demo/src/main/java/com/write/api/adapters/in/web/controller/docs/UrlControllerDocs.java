@@ -1,5 +1,7 @@
 package com.write.api.adapters.in.web.controller.docs;
 
+import org.springdoc.core.annotations.ParameterObject;
+import com.write.api.application.dto.url.GenerateUrlQrCodeDTO;
 import com.write.api.adapters.in.web.controller.docs.swagger.ResponseUrl;
 import com.write.api.adapters.in.web.controller.docs.swagger.ResponseValidString;
 import com.write.api.adapters.in.web.controller.docs.swagger.ResponseValidationError;
@@ -11,7 +13,7 @@ import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.api.key.ApiKey;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.shared.validation.snowflake.IsId;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -29,7 +31,7 @@ public interface UrlControllerDocs {
     @ApiKey
     @Idempotent
     @PostMapping("/internal")
-    @RateLimiter(name = "create-internal")
+    @RateLimited("create-internal")
     @Operation(
             summary = "Create short URL using API Key",
             description = """
@@ -162,7 +164,7 @@ public interface UrlControllerDocs {
 
     @Idempotent
     @PostMapping
-    @RateLimiter(name = "create")
+    @RateLimited("create")
     @Operation(
             summary = "Create short URL",
             description = """
@@ -281,7 +283,7 @@ public interface UrlControllerDocs {
 
     @Idempotent
     @DeleteMapping("/{id}")
-    @RateLimiter(name = "delete")
+    @RateLimited("delete")
     @Operation(
             summary = "Delete URL",
             description = """
@@ -359,12 +361,13 @@ public interface UrlControllerDocs {
                     example = "6f1a4d93-8d3d-4c4f-9f0a-3b8f4c0d1234"
             )
             @RequestHeader("X-Idempotency-Key")
-            String idempotencyKey
+            String idempotencyKey,
+            @AuthenticationPrincipal UserPrincipal principal
     );
 
     @Idempotent
     @DeleteMapping("/{id}/force")
-    @RateLimiter(name = "delete")
+    @RateLimited("delete")
     @Operation(
             summary = "Permanently delete URL",
             description = """
@@ -442,12 +445,13 @@ public interface UrlControllerDocs {
                     example = "6f1a4d93-8d3d-4c4f-9f0a-3b8f4c0d1234"
             )
             @RequestHeader("X-Idempotency-Key")
-            String idempotencyKey
+            String idempotencyKey,
+            @AuthenticationPrincipal UserPrincipal principal
     );
 
     @Idempotent
     @PatchMapping("/{id}")
-    @RateLimiter(name = "update")
+    @RateLimited("update")
     @Operation(
             summary = "Update URL",
             description = """
@@ -562,7 +566,43 @@ public interface UrlControllerDocs {
                     example = "6f1a4d93-8d3d-4c4f-9f0a-3b8f4c0d1234"
             )
             @RequestHeader("X-Idempotency-Key")
-            String idempotencyKey
+            String idempotencyKey,
+            @AuthenticationPrincipal UserPrincipal principal
+    );
+
+    @GetMapping("/{id}/qr-code")
+    @RateLimited("qr-code")
+    @Operation(
+            summary = "QR Code of the short URL",
+            description = """
+                Returns the image of a QR Code that opens the short URL.
+
+                - Supported formats: PNG, JPG and SVG.
+                - Only the owner of the URL or an admin can generate it.
+                """
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Image of the QR Code"),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid size, format or color",
+                    content = @Content(schema = @Schema(implementation = ResponseHttp.class))
+            ),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "The URL belongs to another user",
+                    content = @Content(schema = @Schema(implementation = ResponseHttp.class))
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "URL not found",
+                    content = @Content(schema = @Schema(implementation = ResponseHttp.class))
+            )
+    })
+    ResponseEntity<?> qrCode(
+            @PathVariable @IsId Long id,
+            @ParameterObject @ModelAttribute @Valid GenerateUrlQrCodeDTO dto,
+            @AuthenticationPrincipal UserPrincipal principal
     );
 
 }

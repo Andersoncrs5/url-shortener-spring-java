@@ -1,5 +1,8 @@
 package com.write.api.adapters.in.web.controller.auth;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import org.springframework.test.web.servlet.ResultActions;
+import com.write.api.application.dto.auth.RefreshTokenDTO;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.write.api.adapters.in.web.controller.BaseControllerTest;
 import com.write.api.adapters.in.web.controller.util.classes.UserTest;
@@ -233,7 +236,9 @@ public class AuthControllerTest extends BaseControllerTest {
         UserTest user = this.helper.createNewUser();
         var key = UUID.randomUUID();
 
-        MvcResult result = mockMvc.perform(get(URL + "/refresh-token/" + user.tokens().refreshToken())
+        MvcResult result = mockMvc.perform(post(URL + "/refresh-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenDTO(user.tokens().refreshToken())))
                         .header("X-Idempotency-Key", key)
                         .header("Authorization", "Bearer " + user.tokens().token())
                 ).andExpect(status().isOk()).andReturn();
@@ -255,13 +260,53 @@ public class AuthControllerTest extends BaseControllerTest {
     }
 
     @Test
-    void shouldFailLogoutUserTokenMissed() throws Exception {
+    void shouldRefreshEvenWithoutTheAccessToken() throws Exception {
         UserTest user = this.helper.createNewUser();
-        var key = UUID.randomUUID();
 
-        mockMvc.perform(get(URL + "/refresh-token/" + user.tokens().refreshToken())
-                        .header("X-Idempotency-Key", key)
-                ).andExpect(status().isUnauthorized()).andReturn();
+        refresh(user.tokens().refreshToken())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.data.user.refreshToken").doesNotExist());
+
+        // It was replaced by the new one
+        refresh(user.tokens().refreshToken()).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldNotAcceptOneTypeOfTokenAsTheOther() throws Exception {
+        UserTest user = this.helper.createNewUser();
+
+        refresh(user.tokens().token()).andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post(URL + "/logout")
+                .header("X-Idempotency-Key", UUID.randomUUID())
+                .header("Authorization", "Bearer " + user.tokens().refreshToken())
+        ).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldBlockTheUserAfterThreeWrongPasswords() throws Exception {
+        UserTest user = this.helper.createNewUser();
+
+        login(user.dto().email(), "wrong-password").andExpect(status().isUnauthorized());
+        login(user.dto().email(), "wrong-password").andExpect(status().isUnauthorized());
+        login(user.dto().email(), "wrong-password").andExpect(status().isLocked());
+
+        login(user.dto().email(), "12345678").andExpect(status().isLocked());
+    }
+
+    private ResultActions refresh(String token) throws Exception {
+        return mockMvc.perform(post(URL + "/refresh-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("X-Idempotency-Key", UUID.randomUUID())
+                .content(objectMapper.writeValueAsString(new RefreshTokenDTO(token))));
+    }
+
+    private ResultActions login(String email, String password) throws Exception {
+        return mockMvc.perform(post(URL + "/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("X-Idempotency-Key", UUID.randomUUID())
+                .content(objectMapper.writeValueAsString(new LoginUserDTO(email, password))));
     }
 
 }

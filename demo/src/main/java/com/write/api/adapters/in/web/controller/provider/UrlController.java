@@ -1,5 +1,10 @@
 package com.write.api.adapters.in.web.controller.provider;
 
+import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
+import com.write.api.ports.in.url.GenerateUrlQrCodeUseCase;
+import com.write.api.application.dto.url.UrlQrCodeDTO;
+import com.write.api.application.dto.url.GenerateUrlQrCodeDTO;
 import com.write.api.adapters.in.web.controller.docs.UrlControllerDocs;
 import com.write.api.adapters.in.web.mapper.UrlMapper;
 import com.write.api.adapters.in.web.shared.annotations.RestApiController;
@@ -28,6 +33,7 @@ public class UrlController implements UrlControllerDocs {
     DeleteUrlByIdForceUseCase deleteUrlByIdForce;
     UpdateUrlUseCase updateUrl;
     CreateUrlFromApiKeyUseCase createUrlFromApiKey;
+    GenerateUrlQrCodeUseCase generateUrlQrCode;
 
     @Override
     public ResponseEntity<ResponseHttp<UrlResponseDTO>> createInternal(
@@ -71,9 +77,10 @@ public class UrlController implements UrlControllerDocs {
     @Override
     public ResponseEntity<ResponseHttp<?>> delete(
             Long id,
-            String idempotencyKey
+            String idempotencyKey,
+            UserPrincipal principal
     ) {
-        Result<Void> result = deleteUrlByIdSoft.execute(id);
+        Result<Void> result = deleteUrlByIdSoft.execute(id, principal.getId());
         if (result.isFailure()) {
             return ResponseEntity
                     .status(result.getStatusCode())
@@ -93,9 +100,10 @@ public class UrlController implements UrlControllerDocs {
     @Override
     public ResponseEntity<ResponseHttp<?>> deleteForce(
             Long id,
-            String idempotencyKey
+            String idempotencyKey,
+            UserPrincipal principal
     ) {
-        Result<Void> result = deleteUrlByIdForce.execute(id);
+        Result<Void> result = deleteUrlByIdForce.execute(id, principal.getId());
         if (result.isFailure()) {
             return ResponseEntity
                     .status(result.getStatusCode())
@@ -116,9 +124,10 @@ public class UrlController implements UrlControllerDocs {
     public ResponseEntity<ResponseHttp<?>> update(
             Long id,
             UpdateUrlDTO dto,
-            String idempotencyKey
+            String idempotencyKey,
+            UserPrincipal principal
     ) {
-        Result<UrlModel> result = updateUrl.execute(id,dto);
+        Result<UrlModel> result = updateUrl.execute(id, dto, principal.getId());
         if (result.isFailure()) {
             return ResponseEntity
                     .status(result.getStatusCode())
@@ -133,6 +142,28 @@ public class UrlController implements UrlControllerDocs {
                                 idempotencyKey
                         )
                 );
+    }
+
+    @Override
+    public ResponseEntity<?> qrCode(
+            Long id,
+            GenerateUrlQrCodeDTO dto,
+            UserPrincipal principal
+    ) {
+        Result<UrlQrCodeDTO> result = generateUrlQrCode.execute(id, dto, principal.getId());
+
+        if (result.isFailure()) {
+            return ResponseEntity
+                    .status(result.getStatusCode())
+                    .body(ResponseHttp.error(result.getMessage()));
+        }
+
+        UrlQrCodeDTO qrCode = result.getValue();
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(qrCode.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + qrCode.fileName() + "\"")
+                .body(qrCode.content());
     }
 
 }

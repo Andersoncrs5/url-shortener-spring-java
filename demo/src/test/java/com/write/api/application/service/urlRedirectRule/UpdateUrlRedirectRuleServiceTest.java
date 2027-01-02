@@ -92,7 +92,7 @@ class UpdateUrlRedirectRuleServiceTest extends BaseServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         Result<UrlRedirectRuleModel> result =
-                service.execute(id, dto);
+                service.execute(id, dto, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isTrue();
@@ -141,7 +141,7 @@ class UpdateUrlRedirectRuleServiceTest extends BaseServiceTest {
                 .thenReturn(Optional.empty());
 
         Result<UrlRedirectRuleModel> result =
-                service.execute(id, dto);
+                service.execute(id, dto, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isFailure()).isTrue();
@@ -169,7 +169,7 @@ class UpdateUrlRedirectRuleServiceTest extends BaseServiceTest {
                 ));
 
         Result<UrlRedirectRuleModel> result =
-                service.execute(id, dto);
+                service.execute(id, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(409);
@@ -200,7 +200,7 @@ class UpdateUrlRedirectRuleServiceTest extends BaseServiceTest {
                 ));
 
         Result<UrlRedirectRuleModel> result =
-                service.execute(id, dto);
+                service.execute(id, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(400);
@@ -229,7 +229,7 @@ class UpdateUrlRedirectRuleServiceTest extends BaseServiceTest {
                 ));
 
         Result<UrlRedirectRuleModel> result =
-                service.execute(id, dto);
+                service.execute(id, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(400);
@@ -258,7 +258,7 @@ class UpdateUrlRedirectRuleServiceTest extends BaseServiceTest {
                 ));
 
         Result<UrlRedirectRuleModel> result =
-                service.execute(id, dto);
+                service.execute(id, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(400);
@@ -282,7 +282,7 @@ class UpdateUrlRedirectRuleServiceTest extends BaseServiceTest {
                 .thenThrow(new RuntimeException("unexpected"));
 
         assertThatThrownBy(() ->
-                service.execute(id, dto)
+                service.execute(id, dto, 7L)
         )
                 .isInstanceOf(InternalServerErrorException.class)
                 .hasMessage("unexpected");

@@ -49,7 +49,8 @@ public class UrlControllerTest extends BaseControllerTest {
                 "example.com",
                 UrlAccessTypeEnum.PUBLIC,
                 null,
-                LocalDateTime.now().plusDays(7)
+                LocalDateTime.now().plusDays(7),
+                null
         );
 
         mockMvc.perform(post(URL+ "/internal")
@@ -73,7 +74,8 @@ public class UrlControllerTest extends BaseControllerTest {
                 "example.com",
                 UrlAccessTypeEnum.PUBLIC,
                 null,
-                LocalDateTime.now().plusDays(7)
+                LocalDateTime.now().plusDays(7),
+                null
         );
 
         mockMvc.perform(post(URL+ "/internal")

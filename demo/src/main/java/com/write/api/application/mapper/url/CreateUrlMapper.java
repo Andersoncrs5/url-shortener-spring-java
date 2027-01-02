@@ -23,6 +23,7 @@ public interface CreateUrlMapper {
     @Mapping(target = "domain", source = "domain")
     @Mapping(target = "accessType", source = "accessType")
 
+    @Mapping(target = "customAlias", ignore = true)
     @Mapping(target = "passwordHash", ignore = true)
 
     @Mapping(target = "deletedAt", ignore = true)

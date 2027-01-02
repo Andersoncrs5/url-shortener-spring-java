@@ -1,5 +1,6 @@
 package com.write.api.application.service.urlRedirectRule;
 
+import com.write.api.ports.in.permission.CheckUrlPermissionUseCase;
 import com.write.api.application.dto.urlRedirectRule.UpdateUrlRedirectRuleDTO;
 import com.write.api.application.mapper.urlRedirectRule.UpdateUrlRedirectRuleServiceMapper;
 import com.write.api.application.shared.Result;
@@ -22,14 +23,18 @@ import org.springframework.stereotype.Service;
 public class UpdateUrlRedirectRuleService implements UpdateUrlRedirectRuleUseCase {
 
     IUrlRedirectRuleRepository repository;
+    CheckUrlPermissionUseCase urlPermission;
     UpdateUrlRedirectRuleServiceMapper mapper;
 
     @Override
     @ResultTransaction
     @TrackExecutionTime("url.redirect.update")
-    public Result<UrlRedirectRuleModel> execute(Long id, UpdateUrlRedirectRuleDTO dto) {
+    public Result<UrlRedirectRuleModel> execute(Long id, UpdateUrlRedirectRuleDTO dto, Long userId) {
         var rule = this.repository.findById(id).orElse(null);
         if (rule == null) return Result.failure(404, "Rule not found");
+
+        Result<Void> permission = urlPermission.execute(rule.getUrlId(), userId);
+        if (permission.isFailure()) return Result.failure(permission.getErrors(), permission.getStatusCode());
 
         mapper.update(dto, rule);
 
@@ -46,7 +51,7 @@ public class UpdateUrlRedirectRuleService implements UpdateUrlRedirectRuleUseCas
 
             if (message == null) return DatabaseConstraintHandler.handle(e);
 
-            if (message.contains("uk_url_redirect_rules_hash")) {
+            if (message.contains("uk_rule_hash") || message.contains("uk_url_redirect_rules_hash")) {
                 return Result.failure(
                         "Rule already present in url",
                         409

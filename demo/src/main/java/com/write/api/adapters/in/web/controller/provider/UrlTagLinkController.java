@@ -55,9 +55,10 @@ public class UrlTagLinkController implements UrlTagLinkControllerDocs {
     @Override
     public ResponseEntity<ResponseHttp<?>> del(
             Long id,
-            String idempotencyKey
+            String idempotencyKey,
+            UserPrincipal principal
     ) {
-        Result<Void> result = this.deleteUrlTagLinkById.execute(id);
+        Result<Void> result = this.deleteUrlTagLinkById.execute(id, principal.getId());
 
         if (result.isFailure()) {
             return ResponseEntity
@@ -79,9 +80,10 @@ public class UrlTagLinkController implements UrlTagLinkControllerDocs {
     public ResponseEntity<ResponseHttp<UrlTagLinkDTO>> update(
             Long id,
             UpdateUrlTagLinkDTO dto,
-            String idempotencyKey
+            String idempotencyKey,
+            UserPrincipal principal
     ) {
-        Result<UrlTagLinkModel> result = this.updateUrlTagLink.execute(dto, id);
+        Result<UrlTagLinkModel> result = this.updateUrlTagLink.execute(dto, id, principal.getId());
 
         if (result.isFailure()) {
             return ResponseEntity

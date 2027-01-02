@@ -74,7 +74,7 @@ class UpdateUrlTagLinkServiceTest extends BaseServiceTest {
         when(repository.save(any(UrlTagLinkModel.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        Result<UrlTagLinkModel> result = service.execute(dto, id);
+        Result<UrlTagLinkModel> result = service.execute(dto, id, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isTrue();
@@ -116,7 +116,7 @@ class UpdateUrlTagLinkServiceTest extends BaseServiceTest {
     void shouldReturn404WhenUrlTagLinkNotFound() {
         when(repository.findById(id)).thenReturn(java.util.Optional.empty());
 
-        Result<UrlTagLinkModel> result = service.execute(dto, id);
+        Result<UrlTagLinkModel> result = service.execute(dto, id, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isFailure()).isTrue();
@@ -148,7 +148,7 @@ class UpdateUrlTagLinkServiceTest extends BaseServiceTest {
                         new RuntimeException("uk_url_tag_links_unique")
                 ));
 
-        Result<UrlTagLinkModel> result = service.execute(dto, id);
+        Result<UrlTagLinkModel> result = service.execute(dto, id, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(409);
@@ -177,7 +177,7 @@ class UpdateUrlTagLinkServiceTest extends BaseServiceTest {
                         new RuntimeException("fk_url_tag_links_url")
                 ));
 
-        Result<UrlTagLinkModel> result = service.execute(dto, id);
+        Result<UrlTagLinkModel> result = service.execute(dto, id, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(404);
@@ -202,7 +202,7 @@ class UpdateUrlTagLinkServiceTest extends BaseServiceTest {
                         new RuntimeException("fk_url_tag_links_tag")
                 ));
 
-        Result<UrlTagLinkModel> result = service.execute(dto, id);
+        Result<UrlTagLinkModel> result = service.execute(dto, id, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(404);
@@ -227,7 +227,7 @@ class UpdateUrlTagLinkServiceTest extends BaseServiceTest {
                         new RuntimeException("fk_url_tag_links_created_by")
                 ));
 
-        Result<UrlTagLinkModel> result = service.execute(dto, id);
+        Result<UrlTagLinkModel> result = service.execute(dto, id, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(404);
@@ -252,7 +252,7 @@ class UpdateUrlTagLinkServiceTest extends BaseServiceTest {
         when(repository.save(any(UrlTagLinkModel.class)))
                 .thenThrow(new DataIntegrityViolationException("integrity", root));
 
-        Result<UrlTagLinkModel> result = service.execute(dto, id);
+        Result<UrlTagLinkModel> result = service.execute(dto, id, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(400);
@@ -274,7 +274,7 @@ class UpdateUrlTagLinkServiceTest extends BaseServiceTest {
         when(repository.save(any(UrlTagLinkModel.class)))
                 .thenThrow(new RuntimeException("unexpected"));
 
-        assertThatThrownBy(() -> service.execute(dto, id))
+        assertThatThrownBy(() -> service.execute(dto, id, 7L))
                 .isInstanceOf(InternalServerErrorException.class)
                 .hasMessage("unexpected");
 

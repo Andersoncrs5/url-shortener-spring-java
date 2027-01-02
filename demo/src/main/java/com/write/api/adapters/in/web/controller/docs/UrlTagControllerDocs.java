@@ -10,7 +10,7 @@ import com.write.api.application.dto.urlTag.UrlTagResponseDTO;
 import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.shared.validation.snowflake.IsId;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -86,7 +86,7 @@ public interface UrlTagControllerDocs {
     })
     @Idempotent
     @PostMapping
-    @RateLimiter(name = "create")
+    @RateLimited("create")
     ResponseEntity<ResponseHttp<UrlTagResponseDTO>> create(
             @RequestBody @Valid CreateUrlTagDTO dto,
             @Parameter(
@@ -140,7 +140,7 @@ public interface UrlTagControllerDocs {
     })
     @Idempotent
     @DeleteMapping("/{id}")
-    @RateLimiter(name = "delete")
+    @RateLimited("delete")
     ResponseEntity<ResponseHttp<?>> del(
             @Parameter(
                     description = "Unique URL tag identifier",
@@ -154,7 +154,8 @@ public interface UrlTagControllerDocs {
                     example = "6f1a4d93-8d3d-4c4f-9f0a-3b8f4c0d1234"
             )
             @RequestHeader("X-Idempotency-Key")
-            String idempotencyKey
+            String idempotencyKey,
+            @AuthenticationPrincipal UserPrincipal principal
     );
 
     @Operation(
@@ -223,7 +224,7 @@ public interface UrlTagControllerDocs {
     })
     @Idempotent
     @PatchMapping("/{id}")
-    @RateLimiter(name = "update")
+    @RateLimited("update")
     ResponseEntity<ResponseHttp<UrlTagResponseDTO>> update(
             @Parameter(
                     description = "Unique URL tag identifier",
@@ -238,6 +239,7 @@ public interface UrlTagControllerDocs {
                     example = "6f1a4d93-8d3d-4c4f-9f0a-3b8f4c0d1234"
             )
             @RequestHeader("X-Idempotency-Key")
-            String idempotencyKey
+            String idempotencyKey,
+            @AuthenticationPrincipal UserPrincipal principal
     );
 }

@@ -1,5 +1,9 @@
 package com.write.api.application.service.urlTag;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import com.write.api.core.domain.model.UrlTagModel;
+import java.util.Optional;
 import com.write.api.application.service.base.BaseServiceTest;
 import com.write.api.application.shared.Result;
 import com.write.api.ports.out.repository.IUrlTagRepository;
@@ -21,10 +25,11 @@ class DeleteByIdServiceTest extends BaseServiceTest {
 
     @Test
     void shouldDeleteUrlTagSuccessfully() {
+        when(repository.findById(1L)).thenReturn(Optional.of(new UrlTagModel()));
         when(repository.deleteById(1L))
                 .thenReturn(1);
 
-        Result<Void> result = service.execute(1L);
+        Result<Void> result = service.execute(1L, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isTrue();
@@ -34,10 +39,9 @@ class DeleteByIdServiceTest extends BaseServiceTest {
 
     @Test
     void shouldReturn404WhenUrlTagNotFound() {
-        when(repository.deleteById(999L))
-                .thenReturn(0);
+        when(repository.findById(999L)).thenReturn(Optional.empty());
 
-        Result<Void> result = service.execute(999L);
+        Result<Void> result = service.execute(999L, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isFailure()).isTrue();
@@ -45,6 +49,6 @@ class DeleteByIdServiceTest extends BaseServiceTest {
         assertThat(result.getMessage())
                 .isEqualTo("Url Tag not found");
 
-        verify(repository).deleteById(999L);
+        verify(repository, never()).deleteById(any());
     }
 }

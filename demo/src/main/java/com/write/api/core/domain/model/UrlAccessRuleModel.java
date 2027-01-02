@@ -25,4 +25,11 @@ public class UrlAccessRuleModel extends BaseModel {
     Long assignedByUserId;
 
     LocalDateTime expiresAt;
+
+    /**
+     * Value that can leave the service: the password is never exposed.
+     */
+    public String maskedRuleValue() {
+        return type == UrlAccessRuleTypeEnum.PASSWORD ? "********" : ruleValue;
+    }
 }

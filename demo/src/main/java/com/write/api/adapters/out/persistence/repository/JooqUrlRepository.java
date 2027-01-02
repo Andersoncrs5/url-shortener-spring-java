@@ -1,5 +1,6 @@
 package com.write.api.adapters.out.persistence.repository;
 
+import org.jooq.impl.DSL;
 import com.write.api.adapters.out.persistence.base.JooqRepository;
 import com.write.api.adapters.out.persistence.mapper.UrlRepositoryMapper;
 import com.write.api.application.shared.annotations.UseRepository;
@@ -178,5 +179,18 @@ public class JooqUrlRepository extends JooqRepository implements IUrlRepository 
                     .map(mapper::toDomain)
                     .toList();
         });
+    }
+
+    @Override
+    @Retry(name = "database")
+    public int fillMissingMetadata(Long id, String title, String faviconUrl) {
+        return execute(() ->
+                dsl.update(URLS)
+                        .set(URLS.TITLE, DSL.coalesce(DSL.nullif(URLS.TITLE, ""), DSL.val(title)))
+                        .set(URLS.FAVICON_URL, DSL.coalesce(DSL.nullif(URLS.FAVICON_URL, ""), DSL.val(faviconUrl)))
+                        .set(URLS.UPDATED_AT, LocalDateTime.now())
+                        .where(URLS.ID.eq(id))
+                        .execute()
+        );
     }
 }

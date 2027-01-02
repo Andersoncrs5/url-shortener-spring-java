@@ -13,6 +13,35 @@ resilience4j:
     enabled: false
   ratelimiter:
     enabled: false
+    # Every test uses the same IP. The limit is checked in RateLimitInterceptorTest
+    instances:
+      create:
+        limit-for-period: 100000
+        limit-refresh-period: 1m
+      create-internal:
+        limit-for-period: 100000
+        limit-refresh-period: 1m
+      login:
+        limit-for-period: 100000
+        limit-refresh-period: 1m
+      register:
+        limit-for-period: 100000
+        limit-refresh-period: 1m
+      logout:
+        limit-for-period: 100000
+        limit-refresh-period: 1m
+      refresh-token:
+        limit-for-period: 100000
+        limit-refresh-period: 1m
+      delete:
+        limit-for-period: 100000
+        limit-refresh-period: 1m
+      update:
+        limit-for-period: 100000
+        limit-refresh-period: 1m
+      qr-code:
+        limit-for-period: 100000
+        limit-refresh-period: 1m
   timelimiter:
     enabled: false
 

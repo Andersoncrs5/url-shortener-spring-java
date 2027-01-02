@@ -1,5 +1,6 @@
 package com.write.api.application.service.urlAccessRule;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.urlAccessRule.CreateUrlAccessRuleDTO;
 import com.write.api.application.mapper.urlAccessRule.CreateUrlAccessRuleMapper;
@@ -28,9 +29,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
-
     @Mock
-    private IUrlRepository urlRepository;
+    private PasswordEncoder passwordEncoder;
 
     @Mock
     private IUrlAccessRuleRepository repository;
@@ -70,7 +70,7 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
     void shouldCreateAccessRuleSuccessfully() {
         // GIVEN
         when(repository.countByUrlId(dto.urlId())).thenReturn(10);
-        when(urlRepository.existsByUserIdAndUrlId(assignedByUserId, dto.urlId())).thenReturn(true);
+        when(urlPermission.execute(dto.urlId(), assignedByUserId)).thenReturn(Result.success());
         when(mapper.toDomain(dto)).thenReturn(mappedModel);
         when(idGen.nextId()).thenReturn(generatedId);
         when(outbox.execute(any(CreateOutboxEventCommand.class))).thenReturn(Result.success());
@@ -95,9 +95,9 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
         // VERIFY IN ORDER (Fluxo de execução exato)
         ArgumentCaptor<UrlAccessRuleModel> captor = ArgumentCaptor.forClass(UrlAccessRuleModel.class);
 
-        InOrder order = inOrder(repository, urlRepository, mapper, idGen, outbox);
+        InOrder order = inOrder(repository, urlPermission, mapper, idGen, outbox);
         order.verify(repository).countByUrlId(dto.urlId());
-        order.verify(urlRepository).existsByUserIdAndUrlId(assignedByUserId, dto.urlId());
+        order.verify(urlPermission).execute(dto.urlId(), assignedByUserId);
         order.verify(mapper).toDomain(dto);
         order.verify(idGen).nextId();
         order.verify(repository).insert(captor.capture());
@@ -107,7 +107,7 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
         assertThat(captured.getId()).isEqualTo(generatedId);
         assertThat(captured.getAssignedByUserId()).isEqualTo(assignedByUserId);
 
-        verifyNoMoreInteractions(repository, urlRepository, mapper, idGen, outbox);
+        verifyNoMoreInteractions(repository, urlPermission, mapper, idGen, outbox);
     }
 
     @Test
@@ -125,14 +125,14 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
 
         verify(repository).countByUrlId(dto.urlId());
         verifyNoMoreInteractions(repository);
-        verifyNoInteractions(urlRepository, mapper, idGen, outbox);
+        verifyNoInteractions(urlPermission, mapper, idGen, outbox);
     }
 
     @Test
     void shouldReturnFailureWhenOutboxPublishingFails() {
         // GIVEN
         when(repository.countByUrlId(dto.urlId())).thenReturn(0);
-        when(urlRepository.existsByUserIdAndUrlId(assignedByUserId, dto.urlId())).thenReturn(true);
+        when(urlPermission.execute(dto.urlId(), assignedByUserId)).thenReturn(Result.success());
         when(mapper.toDomain(dto)).thenReturn(mappedModel);
         when(idGen.nextId()).thenReturn(generatedId);
         when(repository.insert(any(UrlAccessRuleModel.class))).thenReturn(mappedModel);
@@ -149,9 +149,9 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
         assertThat(result.getStatusCode()).isEqualTo(500);
         assertThat(result.getErrors()).contains("Outbox table locked");
 
-        InOrder order = inOrder(repository, urlRepository, mapper, idGen, outbox);
+        InOrder order = inOrder(repository, urlPermission, mapper, idGen, outbox);
         order.verify(repository).countByUrlId(dto.urlId());
-        order.verify(urlRepository).existsByUserIdAndUrlId(assignedByUserId, dto.urlId());
+        order.verify(urlPermission).execute(dto.urlId(), assignedByUserId);
         order.verify(repository).insert(any(UrlAccessRuleModel.class));
         order.verify(outbox).execute(any(CreateOutboxEventCommand.class));
     }
@@ -160,7 +160,7 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
     void shouldReturnForbiddenWhenUserDoesNotOwnUrl() {
         // GIVEN
         when(repository.countByUrlId(dto.urlId())).thenReturn(5);
-        when(urlRepository.existsByUserIdAndUrlId(assignedByUserId, dto.urlId())).thenReturn(false);
+        when(urlPermission.execute(dto.urlId(), assignedByUserId)).thenReturn(Result.failure(403, "You do not have permission to manage this URL"));
 
         // WHEN
         Result<UrlAccessRuleModel> result = service.execute(dto, assignedByUserId);
@@ -170,9 +170,9 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
         assertThat(result.getStatusCode()).isEqualTo(403);
         assertThat(result.getMessage()).isEqualTo("You do not have permission to manage this URL");
 
-        InOrder order = inOrder(repository, urlRepository);
+        InOrder order = inOrder(repository, urlPermission);
         order.verify(repository).countByUrlId(dto.urlId());
-        order.verify(urlRepository).existsByUserIdAndUrlId(assignedByUserId, dto.urlId());
+        order.verify(urlPermission).execute(dto.urlId(), assignedByUserId);
 
         verifyNoInteractions(mapper, idGen, outbox);
     }
@@ -181,7 +181,7 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
     void shouldReturnConflictWhenRuleAlreadyExists() {
         // GIVEN
         when(repository.countByUrlId(dto.urlId())).thenReturn(0);
-        when(urlRepository.existsByUserIdAndUrlId(assignedByUserId, dto.urlId())).thenReturn(true);
+        when(urlPermission.execute(dto.urlId(), assignedByUserId)).thenReturn(Result.success());
         when(mapper.toDomain(dto)).thenReturn(mappedModel);
         when(idGen.nextId()).thenReturn(generatedId);
 
@@ -202,7 +202,7 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
     void shouldReturnNotFoundWhenUrlDoesNotExist() {
         // GIVEN
         when(repository.countByUrlId(dto.urlId())).thenReturn(0);
-        when(urlRepository.existsByUserIdAndUrlId(assignedByUserId, dto.urlId())).thenReturn(true);
+        when(urlPermission.execute(dto.urlId(), assignedByUserId)).thenReturn(Result.success());
         when(mapper.toDomain(dto)).thenReturn(mappedModel);
         when(idGen.nextId()).thenReturn(generatedId);
 
@@ -222,7 +222,7 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
     void shouldReturnNotFoundWhenAssignedUserDoesNotExist() {
         // GIVEN
         when(repository.countByUrlId(dto.urlId())).thenReturn(0);
-        when(urlRepository.existsByUserIdAndUrlId(assignedByUserId, dto.urlId())).thenReturn(true);
+        when(urlPermission.execute(dto.urlId(), assignedByUserId)).thenReturn(Result.success());
         when(mapper.toDomain(dto)).thenReturn(mappedModel);
         when(idGen.nextId()).thenReturn(generatedId);
 
@@ -345,7 +345,7 @@ class CreateUrlAccessRuleServiceTest extends BaseServiceTest {
     @Test
     void shouldThrowInternalServerErrorForUnexpectedException() {
         when(repository.countByUrlId(dto.urlId())).thenReturn(0);
-        when(urlRepository.existsByUserIdAndUrlId(assignedByUserId, dto.urlId())).thenReturn(true);
+        when(urlPermission.execute(dto.urlId(), assignedByUserId)).thenReturn(Result.success());
         when(mapper.toDomain(dto)).thenReturn(mappedModel);
         when(idGen.nextId()).thenReturn(generatedId);
 

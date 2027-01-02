@@ -1,6 +1,8 @@
 package com.write.api.application.service.urlAccessRule;
 
-import com.google.common.net.InetAddresses;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import java.util.Optional;
+import com.write.api.ports.in.permission.CheckUrlPermissionUseCase;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.urlAccessRule.UrlAccessRuleCreatedEvent;
 import com.write.api.application.dto.urlAccessRule.CreateUrlAccessRuleDTO;
@@ -18,7 +20,6 @@ import com.write.api.core.domain.service.SnowflakeIdGenerator;
 import com.write.api.ports.in.outbox.CreateOutboxEventUseCase;
 import com.write.api.ports.in.urlAccessRule.CreateUrlAccessRuleUseCase;
 import com.write.api.ports.out.repository.IUrlAccessRuleRepository;
-import com.write.api.ports.out.repository.IUrlRepository;
 import com.write.api.shared.db.DatabaseConstraintHandler;
 import com.write.api.shared.tx.ResultTransaction;
 import lombok.AccessLevel;
@@ -29,7 +30,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.time.LocalDateTime;
 
 @Slf4j
 @UseService
@@ -38,7 +38,8 @@ import java.time.LocalDateTime;
 public class CreateUrlAccessRuleService implements CreateUrlAccessRuleUseCase {
     SnowflakeIdGenerator idGen;
     IUrlAccessRuleRepository repository;
-    IUrlRepository urlRepository;
+    CheckUrlPermissionUseCase urlPermission;
+    PasswordEncoder passwordEncoder;
     CreateUrlAccessRuleMapper mapper;
     CreateOutboxEventUseCase outbox;
 
@@ -52,106 +53,21 @@ public class CreateUrlAccessRuleService implements CreateUrlAccessRuleUseCase {
             return Result.failure("Number max of rule is 50", 400);
         }
 
-        if (dto.type() == UrlAccessRuleTypeEnum.MAX_CLICKS) {
-            try {
-                long maxClicks = Long.parseLong(dto.ruleValue());
+        Optional<String> error = UrlAccessRuleValidator.validate(dto.type(), dto.ruleValue(), dto.expiresAt());
 
-                if (maxClicks <= 0) {
-                    return Result.failure(
-                            "MAX_CLICKS must be greater than zero",
-                            400
-                    );
-                }
-
-            } catch (NumberFormatException e) {
-                return Result.failure(
-                        "MAX_CLICKS must be a valid number",
-                        400
-                );
-            }
+        if (error.isPresent()) {
+            return Result.failure(error.get(), 400);
         }
 
-        if (dto.type() == UrlAccessRuleTypeEnum.RATE_LIMIT) {
-            try {
-                long rateLimit = Long.parseLong(dto.ruleValue());
-
-                if (rateLimit <= 0) {
-                    return Result.failure(
-                            "RATE_LIMIT must be greater than zero",
-                            400
-                    );
-                }
-
-            } catch (NumberFormatException e) {
-                return Result.failure(
-                        "RATE_LIMIT must be a valid number",
-                        400
-                );
-            }
-        }
-
-        if (dto.type() == UrlAccessRuleTypeEnum.EXPIRES_AT) {
-
-            if (dto.expiresAt() == null) {
-                return Result.failure(
-                        "EXPIRES_AT requires an expiration date",
-                        400
-                );
-            }
-
-            if (dto.expiresAt().isBefore(LocalDateTime.now())) {
-                return Result.failure(
-                        "EXPIRES_AT must be a future date",
-                        400
-                );
-            }
-        }
-
-        if (
-                (dto.type() == UrlAccessRuleTypeEnum.COUNTRY_ALLOW ||
-                        dto.type() == UrlAccessRuleTypeEnum.COUNTRY_BLOCK)
-                        &&
-                        !dto.ruleValue().matches("^[A-Z]{2}$")
-        ) {
-            return Result.failure(
-                    "Country code must be a valid ISO-3166 alpha-2 code (e.g. BR, US, FR)",
-                    400
-            );
-        }
-
-        if (
-                dto.type() == UrlAccessRuleTypeEnum.IP_ALLOW ||
-                        dto.type() == UrlAccessRuleTypeEnum.IP_BLOCK
-        ) {
-            if (!InetAddresses.isInetAddress(dto.ruleValue())) {
-                return Result.failure(
-                        "Invalid IP address",
-                        400
-                );
-            }
-        }
-
-        if (
-                dto.type() == UrlAccessRuleTypeEnum.USER_AGENT_BLOCK &&
-                        dto.ruleValue().isBlank()
-        ) {
-            return Result.failure(
-                    "User agent cannot be empty",
-                    400
-            );
-        }
-
-        boolean isBelong = urlRepository.existsByUserIdAndUrlId(assignedByUserId, dto.urlId());
-
-        if (!isBelong) {
-            return Result.failure(
-                    "You do not have permission to manage this URL",
-                    403
-            );
-        }
+        Result<Void> permission = urlPermission.execute(dto.urlId(), assignedByUserId);
+        if (permission.isFailure()) return Result.failure(permission.getErrors(), permission.getStatusCode());
 
         UrlAccessRuleModel access = mapper.toDomain(dto);
-        access.setRuleValue(dto.ruleValue());
+        access.setRuleValue(
+                dto.type() == UrlAccessRuleTypeEnum.PASSWORD
+                        ? passwordEncoder.encode(dto.ruleValue())
+                        : dto.ruleValue()
+        );
         access.setAssignedByUserId(assignedByUserId);
         access.setId(idGen.nextId());
 
@@ -168,7 +84,7 @@ public class CreateUrlAccessRuleService implements CreateUrlAccessRuleUseCase {
                                     inserted.getId(),
                                     inserted.getUrlId(),
                                     inserted.getAssignedByUserId(),
-                                    inserted.getRuleValue(),
+                                    inserted.maskedRuleValue(),
                                     inserted.getType(),
                                     inserted.getCreatedAt()
                             )

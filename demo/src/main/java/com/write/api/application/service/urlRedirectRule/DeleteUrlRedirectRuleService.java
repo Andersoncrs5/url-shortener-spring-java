@@ -1,5 +1,6 @@
 package com.write.api.application.service.urlRedirectRule;
 
+import com.write.api.ports.in.permission.CheckUrlPermissionUseCase;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.urlRedirectRule.UrlRedirectRuleDeletedEvent;
 import com.write.api.application.shared.Result;
@@ -21,15 +22,19 @@ import org.springframework.stereotype.Service;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class DeleteUrlRedirectRuleService implements DeleteUrlRedirectRuleUseCase {
     IUrlRedirectRuleRepository repository;
+    CheckUrlPermissionUseCase urlPermission;
     CreateOutboxEventUseCase outbox;
 
     @Override
     @ResultTransaction
     @TrackExecutionTime("url.redirect.delete")
-    public Result<Void> execute(Long id) {
+    public Result<Void> execute(Long id, Long userId) {
         var rule = this.repository.findById(id).orElse(null);
 
         if (rule == null) return Result.failure(404, "Url Access Rule not found");
+
+        Result<Void> permission = urlPermission.execute(rule.getUrlId(), userId);
+        if (permission.isFailure()) return Result.failure(permission.getErrors(), permission.getStatusCode());
 
         int deleted = repository.deleteById(id);
 

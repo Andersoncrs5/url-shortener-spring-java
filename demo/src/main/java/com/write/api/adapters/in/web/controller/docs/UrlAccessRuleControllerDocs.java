@@ -10,7 +10,7 @@ import com.write.api.application.shared.annotations.TrackExecutionTime;
 import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.shared.validation.snowflake.IsId;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.*;
 public interface UrlAccessRuleControllerDocs {
     @Idempotent
     @PostMapping
-    @RateLimiter(name = "create")
+    @RateLimited("create")
     @TrackExecutionTime(
             value = "url.access.rule.create",
             description = "Execution time of URL Access Rule creation"
@@ -163,7 +163,7 @@ public interface UrlAccessRuleControllerDocs {
 
     @Idempotent
     @DeleteMapping("/{id}")
-    @RateLimiter(name = "delete")
+    @RateLimited("delete")
     @TrackExecutionTime(
             value = "url.access.rule.delete",
             description = "Execution time of URL Access Rule deletion"
@@ -251,7 +251,7 @@ public interface UrlAccessRuleControllerDocs {
 
     @Idempotent
     @PatchMapping("/{id}")
-    @RateLimiter(name = "update")
+    @RateLimited("update")
     @TrackExecutionTime(
             value = "url.access.rule.update",
             description = "Execution time of URL Access Rule update"

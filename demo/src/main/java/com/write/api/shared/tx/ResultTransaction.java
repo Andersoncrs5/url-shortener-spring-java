@@ -15,6 +15,11 @@ public @interface ResultTransaction {
 
     boolean readOnly() default false;
 
+    /**
+     * When false, what was written is kept even when the result is a failure.
+     */
+    boolean rollbackOnFailure() default true;
+
     int timeout() default TransactionDefinition.TIMEOUT_DEFAULT;
 
     Propagation propagation() default Propagation.REQUIRED;

@@ -30,7 +30,7 @@ public class PublishPendingOutboxEventsService implements PublishPendingOutboxEv
     @ResultTransaction
     @TrackExecutionTime("outbox.publish.pending")
     public void execute() {
-        log.info("Starting publish event in outbox");
+        log.debug("Starting publish event in outbox");
         List<OutboxEventModel> events = repository.findByStatus(OutboxStatusEnum.PENDING,100);
         List<OutboxEventModel> toSave = new java.util.ArrayList<>();
 

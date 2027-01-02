@@ -1,5 +1,6 @@
 package com.write.api.application.service.urlAccessRule;
 
+import com.write.api.ports.in.permission.CheckUrlPermissionUseCase;
 import com.write.api.application.dto.outbox.CreateOutboxEventCommand;
 import com.write.api.application.dto.outbox.events.urlAccessRule.UrlAccessRuleCreatedEvent;
 import com.write.api.application.shared.Result;
@@ -27,17 +28,21 @@ import org.springframework.validation.annotation.Validated;
 public class DeleteUrlAccessRuleService implements DeleteUrlAccessRuleUseCase {
 
     IUrlAccessRuleRepository repository;
+    CheckUrlPermissionUseCase urlPermission;
     CreateOutboxEventUseCase outbox;
 
     @Override
     @ResultTransaction
     @TrackExecutionTime("url.access.delete")
-    public Result<Void> execute(Long id) {
+    public Result<Void> execute(Long id, Long userId) {
         UrlAccessRuleModel rule = this.repository.findById(id).orElse(null);
 
         if (rule == null) {
             return Result.failure(404, "Url Access Rule not found");
         }
+
+        Result<Void> permission = urlPermission.execute(rule.getUrlId(), userId);
+        if (permission.isFailure()) return Result.failure(permission.getErrors(), permission.getStatusCode());
 
         int deleted = repository.deleteById(id);
 
@@ -53,7 +58,7 @@ public class DeleteUrlAccessRuleService implements DeleteUrlAccessRuleUseCase {
                                 rule.getId(),
                                 rule.getUrlId(),
                                 rule.getAssignedByUserId(),
-                                rule.getRuleValue(),
+                                rule.maskedRuleValue(),
                                 rule.getType(),
                                 rule.getCreatedAt()
                         )

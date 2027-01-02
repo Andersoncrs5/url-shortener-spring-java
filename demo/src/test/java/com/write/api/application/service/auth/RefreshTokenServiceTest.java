@@ -57,7 +57,7 @@ class RefreshTokenServiceTest {
 
     @Test
     void shouldRefreshTokenSuccessfully() {
-        when(service.validateTokenV2(refreshToken))
+        when(service.validateRefreshToken(refreshToken))
                 .thenReturn(Result.success("1"));
 
         when(repository.findByRefreshToken(refreshToken))
@@ -85,7 +85,7 @@ class RefreshTokenServiceTest {
         assertThat(savedUser.getRefreshToken()).isEqualTo("new-refresh-token");
 
         InOrder order = inOrder(service, repository);
-        order.verify(service).validateTokenV2(refreshToken);
+        order.verify(service).validateRefreshToken(refreshToken);
         order.verify(repository).findByRefreshToken(refreshToken);
         order.verify(service).createTokens(user);
         order.verify(repository).save(user);
@@ -95,7 +95,7 @@ class RefreshTokenServiceTest {
 
     @Test
     void shouldFailWhenRefreshTokenIsInvalid() {
-        when(service.validateTokenV2(refreshToken))
+        when(service.validateRefreshToken(refreshToken))
                 .thenReturn(Result.failure(401, "Token inválido."));
 
         Result<AuthTokenResponseDTO> result = refreshTokenService.execute(refreshToken);
@@ -106,7 +106,7 @@ class RefreshTokenServiceTest {
         assertThat(result.getErrors().getFirst()).isEqualTo("Token inválido.");
         assertThat(result.getValue()).isNull();
 
-        verify(service).validateTokenV2(refreshToken);
+        verify(service).validateRefreshToken(refreshToken);
         verifyNoInteractions(repository);
         verify(service, never()).createTokens(any());
 
@@ -115,7 +115,7 @@ class RefreshTokenServiceTest {
 
     @Test
     void shouldFailWhenUserNotFound() {
-        when(service.validateTokenV2(refreshToken))
+        when(service.validateRefreshToken(refreshToken))
                 .thenReturn(Result.success("1"));
 
         when(repository.findByRefreshToken(refreshToken))
@@ -130,7 +130,7 @@ class RefreshTokenServiceTest {
         assertThat(result.getValue()).isNull();
 
         InOrder order = inOrder(service, repository);
-        order.verify(service).validateTokenV2(refreshToken);
+        order.verify(service).validateRefreshToken(refreshToken);
         order.verify(repository).findByRefreshToken(refreshToken);
 
         verify(service, never()).createTokens(any());
@@ -141,7 +141,7 @@ class RefreshTokenServiceTest {
 
     @Test
     void shouldFailWhenTokenSubjectDoesNotMatchUserId() {
-        when(service.validateTokenV2(refreshToken))
+        when(service.validateRefreshToken(refreshToken))
                 .thenReturn(Result.success("999"));
 
         when(repository.findByRefreshToken(refreshToken))
@@ -156,7 +156,7 @@ class RefreshTokenServiceTest {
         assertThat(result.getValue()).isNull();
 
         InOrder order = inOrder(service, repository);
-        order.verify(service).validateTokenV2(refreshToken);
+        order.verify(service).validateRefreshToken(refreshToken);
         order.verify(repository).findByRefreshToken(refreshToken);
 
         verify(service, never()).createTokens(any());
@@ -167,7 +167,7 @@ class RefreshTokenServiceTest {
 
     @Test
     void shouldNotSaveWhenValidationFails() {
-        when(service.validateTokenV2(refreshToken))
+        when(service.validateRefreshToken(refreshToken))
                 .thenReturn(Result.failure(401, "Token expirado."));
 
         Result<AuthTokenResponseDTO> result = refreshTokenService.execute(refreshToken);
@@ -177,7 +177,7 @@ class RefreshTokenServiceTest {
         assertThat(result.getErrors().getFirst()).isEqualTo("Token expirado.");
         assertThat(result.getValue()).isNull();
 
-        verify(service).validateTokenV2(refreshToken);
+        verify(service).validateRefreshToken(refreshToken);
         verifyNoInteractions(repository);
         verify(service, never()).createTokens(any());
 

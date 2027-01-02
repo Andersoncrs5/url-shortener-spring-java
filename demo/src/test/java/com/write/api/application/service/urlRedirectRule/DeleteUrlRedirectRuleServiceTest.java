@@ -53,7 +53,7 @@ class DeleteUrlRedirectRuleServiceTest extends BaseServiceTest {
         when(outbox.execute(any(CreateOutboxEventCommand.class)))
                 .thenReturn(Result.success());
 
-        Result<Void> result = service.execute(id);
+        Result<Void> result = service.execute(id, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isTrue();
@@ -89,7 +89,7 @@ class DeleteUrlRedirectRuleServiceTest extends BaseServiceTest {
                 .thenReturn(Optional.empty());
 
 
-        Result<Void> result = service.execute(id);
+        Result<Void> result = service.execute(id, 7L);
 
 
         assertThat(result.isFailure())
@@ -124,7 +124,7 @@ class DeleteUrlRedirectRuleServiceTest extends BaseServiceTest {
                 .thenReturn(0);
 
 
-        Result<Void> result = service.execute(id);
+        Result<Void> result = service.execute(id, 7L);
 
 
         assertThat(result.isFailure())
@@ -171,7 +171,7 @@ class DeleteUrlRedirectRuleServiceTest extends BaseServiceTest {
                 );
 
 
-        Result<Void> result = service.execute(id);
+        Result<Void> result = service.execute(id, 7L);
 
 
         assertThat(result.isFailure())
@@ -207,7 +207,7 @@ class DeleteUrlRedirectRuleServiceTest extends BaseServiceTest {
 
         try {
 
-            service.execute(id);
+            service.execute(id, 7L);
 
         } catch (Exception e) {
 

@@ -1,5 +1,6 @@
 package com.write.api.application.service.urlTag;
 
+import com.write.api.ports.in.permission.CheckOwnerPermissionUseCase;
 import com.write.api.application.dto.urlTag.UpdateUrlTagDTO;
 import com.write.api.application.mapper.urlTag.UpdateUrlTagMapper;
 import com.write.api.application.shared.Result;
@@ -19,18 +20,22 @@ import org.springframework.validation.annotation.Validated;
 public class UpdateUrlTagService implements UpdateUrlTagUseCase {
 
     private final IUrlTagRepository repository;
+    private final CheckOwnerPermissionUseCase ownerPermission;
     private final UpdateUrlTagMapper mapper;
 
     @Override
     @ResultTransaction
     @TrackExecutionTime("url.tag.update")
-    public Result<UrlTagModel> execute(Long id, UpdateUrlTagDTO dto) {
+    public Result<UrlTagModel> execute(Long id, UpdateUrlTagDTO dto, Long userId) {
         UrlTagModel tag = repository.findById(id)
                 .orElse(null);
 
         if (tag == null) {
             return Result.failure(404, "Url Tag not found");
         }
+
+        Result<Void> permission = ownerPermission.execute(tag.getUserId(), userId);
+        if (permission.isFailure()) return Result.failure(permission.getErrors(), permission.getStatusCode());
 
         if (dto.parentId() != null) {
 

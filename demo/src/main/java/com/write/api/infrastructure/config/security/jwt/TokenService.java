@@ -32,6 +32,10 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class TokenService {
+    private static final String TYPE_CLAIM = "type";
+    private static final String ACCESS = "access";
+    private static final String REFRESH = "refresh";
+
     private final IUserRoleRepository userRoleRepository;
     private final JwtProperties properties;
 
@@ -50,6 +54,7 @@ public class TokenService {
     public String generateToken(UserModel user) {
         JWTClaimsSet jwtClaimsSet = new JWTClaimsSet.Builder()
                 .subject(user.getEmail())
+                .claim(TYPE_CLAIM, ACCESS)
                 .claim("userId", user.getId())
                 .claim("name", user.getName())
                 .claim("email", user.getEmail())
@@ -76,6 +81,7 @@ public class TokenService {
     public String generateRefreshToken(UserModel user) {
         JWTClaimsSet jwtClaimsSet = new JWTClaimsSet.Builder()
                 .subject(user.getEmail())
+                .claim(TYPE_CLAIM, REFRESH)
                 .claim("userId", user.getId())
                 .issueTime(Date.from(Instant.now()))
                 .expirationTime(Date.from(this.genExpirationDateRefreshToken()))
@@ -110,6 +116,10 @@ public class TokenService {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token expirado.");
             }
 
+            if (!ACCESS.equals(claimsSet.getStringClaim(TYPE_CLAIM))) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token inválido.");
+            }
+
             return claimsSet.getSubject();
         } catch (ParseException | JOSEException e) {
             log.debug("Erro ao parsear ou verificar o token: {}", e.getMessage());
@@ -117,7 +127,7 @@ public class TokenService {
         }
     }
 
-    public Result<String> validateTokenV2(String token) {
+    public Result<String> validateRefreshToken(String token) {
         try {
             SignedJWT signedJWT = SignedJWT.parse(token);
             MACVerifier verifier = new MACVerifier(properties.getJwt().getSecret().getBytes());
@@ -129,6 +139,10 @@ public class TokenService {
             JWTClaimsSet claimsSet = signedJWT.getJWTClaimsSet();
             if (claimsSet.getExpirationTime().before(new Date())) {
                 return Result.failure(401 ,"Token expirado.");
+            }
+
+            if (!REFRESH.equals(claimsSet.getStringClaim(TYPE_CLAIM))) {
+                return Result.failure(401, "Token inválido.");
             }
 
             return Result.success(claimsSet.getClaimAsString("userId"));

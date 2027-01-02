@@ -1,5 +1,7 @@
 package com.write.api.adapters.in.web.controller.docs;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.adapters.in.web.controller.docs.swagger.ResponseUrlRedirectRule;
 import com.write.api.adapters.in.web.controller.docs.swagger.ResponseValidString;
 import com.write.api.adapters.in.web.controller.docs.swagger.ResponseValidationError;
@@ -9,7 +11,7 @@ import com.write.api.application.dto.urlRedirectRule.UpdateUrlRedirectRuleDTO;
 import com.write.api.application.dto.urlRedirectRule.UrlRedirectRuleDTO;
 import com.write.api.infrastructure.config.api.idempotent.Idempotent;
 import com.write.api.shared.validation.snowflake.IsId;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -25,7 +27,7 @@ public interface UrlRedirectRuleControllerDocs {
 
     @Idempotent
     @PostMapping
-    @RateLimiter(name = "create")
+    @RateLimited("create")
     @Operation(
             summary = "Create URL redirect rule",
             description = """
@@ -134,12 +136,13 @@ public interface UrlRedirectRuleControllerDocs {
                     example = "6f1a4d93-8d3d-4c4f-9f0a-3b8f4c0d1234"
             )
             @RequestHeader("X-Idempotency-Key")
-            String idempotencyKey
+            String idempotencyKey,
+            @AuthenticationPrincipal UserPrincipal principal
     );
 
     @Idempotent
     @DeleteMapping("/{id}")
-    @RateLimiter(name = "delete")
+    @RateLimited("delete")
     @Operation(
             summary = "Delete URL redirect rule",
             description = """
@@ -217,12 +220,13 @@ public interface UrlRedirectRuleControllerDocs {
                     example = "6f1a4d93-8d3d-4c4f-9f0a-3b8f4c0d1234"
             )
             @RequestHeader("X-Idempotency-Key")
-            String idempotencyKey
+            String idempotencyKey,
+            @AuthenticationPrincipal UserPrincipal principal
     );
 
     @Idempotent
     @PatchMapping("/{id}")
-    @RateLimiter(name = "update")
+    @RateLimited("update")
     @Operation(
             summary = "Update URL redirect rule",
             description = """
@@ -337,7 +341,8 @@ public interface UrlRedirectRuleControllerDocs {
                     example = "6f1a4d93-8d3d-4c4f-9f0a-3b8f4c0d1234"
             )
             @RequestHeader("X-Idempotency-Key")
-            String idempotencyKey
+            String idempotencyKey,
+            @AuthenticationPrincipal UserPrincipal principal
     );
 
 }

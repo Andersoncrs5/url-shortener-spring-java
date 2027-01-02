@@ -76,7 +76,7 @@ class UpdateUrlTagServiceTest extends BaseServiceTest {
                 .thenReturn(tag);
 
         Result<UrlTagModel> result =
-                service.execute(10L, dto);
+                service.execute(10L, dto, 7L);
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isTrue();
@@ -95,7 +95,7 @@ class UpdateUrlTagServiceTest extends BaseServiceTest {
                 .thenReturn(Optional.empty());
 
         Result<UrlTagModel> result =
-                service.execute(10L, dto);
+                service.execute(10L, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(404);
@@ -126,7 +126,7 @@ class UpdateUrlTagServiceTest extends BaseServiceTest {
                 .thenReturn(Optional.of(tag));
 
         Result<UrlTagModel> result =
-                service.execute(10L, dtoConflict);
+                service.execute(10L, dtoConflict, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(409);
@@ -158,7 +158,7 @@ class UpdateUrlTagServiceTest extends BaseServiceTest {
                 .thenReturn(false);
 
         Result<UrlTagModel> result =
-                service.execute(10L, dtoWithParent);
+                service.execute(10L, dtoWithParent, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(404);
@@ -187,7 +187,7 @@ class UpdateUrlTagServiceTest extends BaseServiceTest {
                 );
 
         Result<UrlTagModel> result =
-                service.execute(10L, dto);
+                service.execute(10L, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(409);
@@ -212,7 +212,7 @@ class UpdateUrlTagServiceTest extends BaseServiceTest {
                 );
 
         Result<UrlTagModel> result =
-                service.execute(10L, dto);
+                service.execute(10L, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(409);
@@ -237,7 +237,7 @@ class UpdateUrlTagServiceTest extends BaseServiceTest {
                 );
 
         Result<UrlTagModel> result =
-                service.execute(10L, dto);
+                service.execute(10L, dto, 7L);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(400);
@@ -255,7 +255,7 @@ class UpdateUrlTagServiceTest extends BaseServiceTest {
                 .thenThrow(new RuntimeException("unexpected"));
 
         assertThatThrownBy(() ->
-                service.execute(10L, dto)
+                service.execute(10L, dto, 7L)
         ).isInstanceOf(InternalServerErrorException.class);
     }
 }

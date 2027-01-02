@@ -13,7 +13,7 @@ import com.write.api.infrastructure.config.security.classes.UserPrincipal;
 import com.write.api.ports.in.apiKey.CreateApiKeyUseCase;
 import com.write.api.ports.in.apiKey.DeleteApiKeyUseCase;
 import com.write.api.ports.in.apiKey.UpdateApiKeyUseCase;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import com.write.api.infrastructure.config.api.ratelimit.RateLimited;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -33,7 +33,7 @@ public class ApiKeyController implements ApiKeyControllerDocs {
     ApiKeyMapper mapper;
 
     @GetMapping("/test-logs")
-    @RateLimiter(name = "test")
+    @RateLimited("test")
     public void create() {
         log.info("Test INFO");
         log.warn("Test WARN");
