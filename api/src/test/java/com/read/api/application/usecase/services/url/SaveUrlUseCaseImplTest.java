@@ -1,5 +1,6 @@
 package com.read.api.application.usecase.services.url;
 
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.url.SaveUrlUseCaseImpl;
 import com.read.api.domain.model.UrlModel;
@@ -21,11 +22,14 @@ class SaveUrlUseCaseImplTest extends BaseUseCaseTest {
     @Mock
     private UrlRepository repository;
 
+    @Mock
+    private UrlResolutionCacheService cache;
+
     @InjectMocks
     private SaveUrlUseCaseImpl useCase;
 
     @Test
-    void should_save_url_and_cache_it() {
+    void should_save_url_and_evict_cache() {
 
         UrlModel url = new UrlModel();
         url.setId(1L);
@@ -46,11 +50,7 @@ class SaveUrlUseCaseImplTest extends BaseUseCaseTest {
 
         verify(repository).save(url);
 
-        verify(redis).save(
-                eq("url:abc123"),
-                eq(url),
-                eq(Duration.ofMinutes(10))
-        );
+        verify(cache).evict("abc123");
     }
 
     @Test
@@ -79,7 +79,7 @@ class SaveUrlUseCaseImplTest extends BaseUseCaseTest {
     }
 
     @Test
-    void should_cache_saved_url_using_correct_key() {
+    void should_evict_cache_of_saved_url() {
 
         UrlModel url = new UrlModel();
         url.setId(5L);
@@ -90,10 +90,6 @@ class SaveUrlUseCaseImplTest extends BaseUseCaseTest {
 
         useCase.execute(url);
 
-        verify(redis).save(
-                eq("url:my-code"),
-                eq(url),
-                eq(Duration.ofMinutes(10))
-        );
+        verify(cache).evict("my-code");
     }
 }

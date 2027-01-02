@@ -21,7 +21,7 @@ public class UserControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldSearchUser() throws Exception {
-        String token = this.createUser();
+        String token = createAdmin();
         var key = UUID.randomUUID().toString();
 
         this.createManyUsers(20);
@@ -41,7 +41,7 @@ public class UserControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldSearchUserById() throws Exception {
-        String token = this.createUser();
+        String token = createAdmin();
         UserModel userFast = this.createUserFast();
         var key = UUID.randomUUID().toString();
 
@@ -65,7 +65,7 @@ public class UserControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldReturnNotFoundSearchUserById() throws Exception {
-        String token = this.createUser();
+        String token = createAdmin();
         var key = UUID.randomUUID().toString();
 
         MvcResult result = mockMvc.perform(get(this.URL + "/" + this.generator.nextId())
@@ -87,7 +87,7 @@ public class UserControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldCheckIfEmailExists() throws Exception {
-        String token = this.createUser();
+        String token = createAdmin();
         UserModel user = this.createUserFast();
 
         MvcResult result = mockMvc.perform(
@@ -113,7 +113,7 @@ public class UserControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldReturnFalseWhenEmailDoesNotExist() throws Exception {
-        String token = this.createUser();
+        String token = createAdmin();
 
         MvcResult result = mockMvc.perform(
                         get(this.URL + "/email-exists")
@@ -138,7 +138,7 @@ public class UserControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldCheckIfNameExists() throws Exception {
-        String token = this.createUser();
+        String token = createAdmin();
         UserModel user = this.createUserFast();
 
         MvcResult result = mockMvc.perform(
@@ -165,7 +165,7 @@ public class UserControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldReturnFalseWhenNameDoesNotExist() throws Exception {
-        String token = this.createUser();
+        String token = createAdmin();
 
         MvcResult result = mockMvc.perform(
                         get(this.URL + "/name-exists")

@@ -90,10 +90,10 @@ public abstract class BaseRepositoryTest {
 
     protected UrlModel addTagInUrl(UrlModel url, List<String> tags) {
         for (String tag : tags) {
-            url.addTag(tag);
+            urlRepository.addTag(url.getId(), tag);
         }
 
-        return urlRepository.save(url);
+        return urlRepository.findById(url.getId()).orElseThrow();
     }
 
 

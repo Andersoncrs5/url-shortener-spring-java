@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.impl.urlRedirectRule;
 
+import com.read.api.domain.repository.UrlRepository;
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.urlRedirectRule.SaveUrlRedirectRuleUseCase;
 import com.read.api.domain.model.UrlRedirectRuleModel;
@@ -17,6 +19,8 @@ import lombok.experimental.FieldDefaults;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class SaveUrlRedirectRuleUseCaseImpl implements SaveUrlRedirectRuleUseCase {
     UrlRedirectRuleRepository repository;
+    UrlRepository urlRepository;
+    UrlResolutionCacheService cache;
 
     @Override
     @ResultTransaction
@@ -24,6 +28,9 @@ public class SaveUrlRedirectRuleUseCaseImpl implements SaveUrlRedirectRuleUseCas
     @ObservedMetric("url.access.rule.save")
     public Result<UrlRedirectRuleModel> execute(UrlRedirectRuleModel model) {
         var inserted = repository.save(model);
+
+        urlRepository.findById(model.getUrlId())
+                .ifPresent(url -> cache.evict(url.getShortCode()));
 
         return Result.success(inserted, 200);
     }

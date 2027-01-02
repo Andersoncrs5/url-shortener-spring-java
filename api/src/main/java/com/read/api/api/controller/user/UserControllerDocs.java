@@ -1,5 +1,6 @@
 package com.read.api.api.controller.user;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.read.api.api.controller.base.DefaultApiResponses;
 import com.read.api.api.controller.base.swagger.classes.ResponseBooleanDTO;
 import com.read.api.api.dto.ResponseHTTP;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "Users", description = "Endpoints for user management, identity checking, and registry lookup")
 public interface UserControllerDocs {
 
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     @GetMapping
     @Operation(
             summary = "Find all Users with filtering",

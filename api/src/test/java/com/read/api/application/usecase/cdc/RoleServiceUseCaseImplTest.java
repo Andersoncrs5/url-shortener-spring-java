@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.cdc;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import java.time.Duration;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.cdc.role.RoleCdcMapper;
 import com.read.api.application.usecase.impl.cdc.role.RoleServiceUseCaseImpl;
@@ -44,9 +46,7 @@ class RoleServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<RoleCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("roles");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("roles:10:20");
 
         when(redis.exists("roles:10:20"))
                 .thenReturn(true);
@@ -77,9 +77,7 @@ class RoleServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<RoleCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("roles");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("roles:10:20");
 
         when(event.isInsert()).thenReturn(true);
         when(event.firstData()).thenReturn(cdc);
@@ -119,8 +117,7 @@ class RoleServiceUseCaseImplTest extends BaseUseCaseTest {
         order.verify(redis)
                 .save(
                         "roles:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -136,9 +133,7 @@ class RoleServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<RoleCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("roles");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("roles:10:20");
 
         when(event.isUpdate()).thenReturn(true);
         when(event.firstData()).thenReturn(cdc);
@@ -165,8 +160,7 @@ class RoleServiceUseCaseImplTest extends BaseUseCaseTest {
         verify(redis)
                 .save(
                         "roles:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -181,15 +175,12 @@ class RoleServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<RoleCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("roles");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("roles:10:20");
 
         when(event.isDelete())
                 .thenReturn(true);
 
-        when(event.old())
-                .thenReturn(List.of(old));
+        when(event.deletedRow()).thenReturn(old);
 
         when(redis.exists(anyString()))
                 .thenReturn(false);
@@ -213,8 +204,7 @@ class RoleServiceUseCaseImplTest extends BaseUseCaseTest {
         verify(redis)
                 .save(
                         "roles:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -229,9 +219,7 @@ class RoleServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<RoleCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("roles");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("roles:10:20");
 
         when(event.isInsert()).thenReturn(true);
         when(event.firstData()).thenReturn(cdc);
@@ -250,13 +238,12 @@ class RoleServiceUseCaseImplTest extends BaseUseCaseTest {
                         )
                 );
 
-        useCase.process(event);
+        assertThrows(Exception.class, () -> useCase.process(event));
 
         verify(redis, never())
                 .save(
                         anyString(),
-                        anyString()
-                );
+                        anyString(), any(Duration.class));
     }
 
     @Test
@@ -265,25 +252,20 @@ class RoleServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<RoleCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("roles");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("roles:10:20");
 
         when(event.isDelete())
                 .thenReturn(true);
 
-        when(event.old())
-                .thenReturn(List.of());
-
         when(redis.exists(anyString()))
                 .thenReturn(false);
 
-        useCase.process(event);
+        assertThrows(Exception.class, () -> useCase.process(event));
 
         verify(delete, never())
                 .execute(anyLong());
 
         verify(redis, never())
-                .save(anyString(), anyString());
+                .save(anyString(), anyString(), any(Duration.class));
     }
 }

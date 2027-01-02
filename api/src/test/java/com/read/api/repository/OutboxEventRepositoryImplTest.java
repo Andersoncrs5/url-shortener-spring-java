@@ -1,5 +1,6 @@
 package com.read.api.repository;
 
+import org.springframework.data.mongodb.core.query.Query;
 import com.read.api.api.dto.outbox.OutboxEventFilter;
 import com.read.api.domain.enums.OutboxStatusEnum;
 import com.read.api.domain.model.OutboxEventModel;
@@ -18,7 +19,7 @@ public class OutboxEventRepositoryImplTest extends BaseRepositoryTest {
 
     @BeforeEach
     void setup() {
-        template.dropCollection(OutboxEventEntity.class);
+        template.remove(new Query(), OutboxEventEntity.class);
     }
 
     @Test

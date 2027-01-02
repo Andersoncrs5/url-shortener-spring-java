@@ -1,5 +1,6 @@
 package com.read.api.application.usecase.impl.urlAccessRule;
 
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.urlAccessRule.DeleteUrlAccessRuleByIdUseCase;
 import com.read.api.domain.model.UrlModel;
@@ -19,6 +20,7 @@ import lombok.experimental.FieldDefaults;
 public class DeleteUrlAccessRuleByIdUseCaseImpl implements DeleteUrlAccessRuleByIdUseCase {
     UrlAccessRuleRepository repository;
     UrlRepository urlRepository;
+    UrlResolutionCacheService cache;
 
     @Override
     @ResultTransaction
@@ -47,9 +49,8 @@ public class DeleteUrlAccessRuleByIdUseCaseImpl implements DeleteUrlAccessRuleBy
         UrlModel url = urlRepository.findById(urlId).orElse(null);
 
         if (url != null) {
-            url.getMetric().decrementAccessRuleCount();
-
-            urlRepository.save(url);
+            urlRepository.incrementAccessRuleCount(urlId, -1);
+            cache.evict(url.getShortCode());
         }
 
         return Result.success();

@@ -1,5 +1,6 @@
 package com.read.api.api.dto.urlAccessRule;
 
+import java.util.List;
 import com.read.api.api.dto.base.BaseFilter;
 import com.read.api.domain.enums.UrlAccessRuleTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -36,4 +37,10 @@ public class UrlAccessRuleFilter extends BaseFilter {
 
     @Schema(description = "Ending date time range boundary filtering rules set to terminate before a precise moment", example = "2026-07-02T23:59:59")
     LocalDateTime expiresAtBefore;
+
+    /**
+     * Filled by the server, null means no restriction.
+     */
+    @Schema(hidden = true)
+    List<Long> readableUrlIds;
 }

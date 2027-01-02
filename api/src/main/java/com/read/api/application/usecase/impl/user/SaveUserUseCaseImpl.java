@@ -1,5 +1,6 @@
 package com.read.api.application.usecase.impl.user;
 
+import com.read.api.domain.service.RedisCrudService;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.user.SaveUserUseCase;
 import com.read.api.domain.model.UserModel;
@@ -17,6 +18,7 @@ import lombok.experimental.FieldDefaults;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class SaveUserUseCaseImpl implements SaveUserUseCase {
     UserRepository repository;
+    RedisCrudService redis;
 
     @Override
     @ResultTransaction
@@ -24,6 +26,8 @@ public class SaveUserUseCaseImpl implements SaveUserUseCase {
     @ObservedMetric("user.save")
     public Result<UserModel> execute(UserModel user) {
         UserModel saved = repository.save(user);
+
+        redis.delete("auth:" + saved.getEmail());
 
         return Result.success(saved, 200);
     }

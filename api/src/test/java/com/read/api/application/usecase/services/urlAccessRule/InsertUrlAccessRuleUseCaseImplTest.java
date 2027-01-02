@@ -1,5 +1,8 @@
 package com.read.api.application.usecase.services.urlAccessRule;
 
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyInt;
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.urlAccessRule.InsertUrlAccessRuleUseCaseImpl;
 import com.read.api.domain.model.UrlAccessRuleModel;
@@ -25,6 +28,9 @@ class InsertUrlAccessRuleUseCaseImplTest extends BaseUseCaseTest {
 
     @Mock
     private UrlRepository urlRepository;
+
+    @Mock
+    private UrlResolutionCacheService cache;
 
     @InjectMocks
     private InsertUrlAccessRuleUseCaseImpl useCase;
@@ -56,13 +62,8 @@ class InsertUrlAccessRuleUseCaseImplTest extends BaseUseCaseTest {
         assertNotNull(result.getValue());
         assertEquals(rule.getId(), result.getValue().getId());
 
-        assertEquals(
-                1L,
-                url.getMetric().getAccessRuleCount()
-        );
-
         verify(repository).insert(rule);
-        verify(urlRepository).save(url);
+        verify(urlRepository).incrementAccessRuleCount(url.getId(), 1);
     }
 
     @Test
@@ -99,44 +100,7 @@ class InsertUrlAccessRuleUseCaseImplTest extends BaseUseCaseTest {
         verify(
                 urlRepository,
                 never()
-        ).save(any());
-    }
-
-    @Test
-    void should_save_updated_url_after_metric_increment() {
-
-        UrlModel url = new UrlModel();
-        url.setId(10L);
-
-        UrlAccessRuleModel rule =
-                new UrlAccessRuleModel();
-
-        rule.setUrlId(10L);
-
-        when(urlRepository.findById(10L))
-                .thenReturn(Optional.of(url));
-
-        when(repository.insert(rule))
-                .thenReturn(rule);
-
-        useCase.execute(rule);
-
-        ArgumentCaptor<UrlModel> captor =
-                ArgumentCaptor.forClass(
-                        UrlModel.class
-                );
-
-        verify(urlRepository)
-                .save(captor.capture());
-
-        UrlModel saved =
-                captor.getValue();
-
-        assertEquals(
-                1L,
-                saved.getMetric()
-                        .getAccessRuleCount()
-        );
+        ).incrementAccessRuleCount(anyLong(), anyInt());
     }
 
     @Test
@@ -173,7 +137,7 @@ class InsertUrlAccessRuleUseCaseImplTest extends BaseUseCaseTest {
                 .insert(rule);
 
         order.verify(urlRepository)
-                .save(url);
+                .incrementAccessRuleCount(url.getId(), 1);
     }
 
     @Test
@@ -205,31 +169,4 @@ class InsertUrlAccessRuleUseCaseImplTest extends BaseUseCaseTest {
         );
     }
 
-    @Test
-    void should_increment_metric_only_once() {
-
-        UrlModel url =
-                new UrlModel();
-
-        url.setId(1L);
-
-        UrlAccessRuleModel rule =
-                new UrlAccessRuleModel();
-
-        rule.setUrlId(1L);
-
-        when(urlRepository.findById(1L))
-                .thenReturn(Optional.of(url));
-
-        when(repository.insert(rule))
-                .thenReturn(rule);
-
-        useCase.execute(rule);
-
-        assertEquals(
-                1L,
-                url.getMetric()
-                        .getAccessRuleCount()
-        );
-    }
 }

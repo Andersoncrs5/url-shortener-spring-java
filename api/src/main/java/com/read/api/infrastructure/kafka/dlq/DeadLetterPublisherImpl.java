@@ -31,7 +31,7 @@ public class DeadLetterPublisherImpl implements DeadLetterPublisher {
         String paylod;
 
         try {
-            json = mapper.writeValueAsString(payload);
+            json = payload instanceof String text ? text : mapper.writeValueAsString(payload);
         } catch (JsonProcessingException e) {
             log.error(e.getMessage(), e);
             throw new RuntimeException(e);
@@ -56,6 +56,6 @@ public class DeadLetterPublisherImpl implements DeadLetterPublisher {
                 topic.value(),
                 String.valueOf(generator.nextId()),
                 paylod
-        );
+        ).join();
     }
 }

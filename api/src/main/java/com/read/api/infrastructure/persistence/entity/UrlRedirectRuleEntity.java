@@ -1,5 +1,6 @@
 package com.read.api.infrastructure.persistence.entity;
 
+import org.springframework.data.mongodb.core.index.Indexed;
 import com.read.api.domain.enums.BrowserEnum;
 import com.read.api.domain.enums.ContinentEnum;
 import com.read.api.domain.enums.MatchTypeEnum;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 @Document(collection = "UrlRedirectRules")
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class UrlRedirectRuleEntity extends BaseEntity {
+    @Indexed
     Long urlId;
 
     String countryCode;

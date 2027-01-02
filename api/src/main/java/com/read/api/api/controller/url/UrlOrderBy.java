@@ -15,7 +15,6 @@ public enum UrlOrderBy implements ConvertibleEnum {
     DOMAIN("domain"),
     STATUS("status"),
     ACCESS_TYPE("accessType"),
-    PASSWORD_HASH("passwordHash"),
     CUSTOM_ALIAS("customAlias"),
     DELETED_AT("deletedAt"),
     EXPIRES_AT("expiresAt"),

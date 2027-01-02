@@ -1,5 +1,8 @@
 package com.read.api.application.usecase.services.urlAccessRule;
 
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyInt;
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.urlAccessRule.DeleteUrlAccessRuleByIdUseCaseImpl;
 import com.read.api.domain.model.UrlModel;
@@ -23,6 +26,9 @@ class DeleteUrlAccessRuleByIdUseCaseImplTest extends BaseUseCaseTest {
 
     @Mock private UrlRepository urlRepository;
 
+    @Mock
+    private UrlResolutionCacheService cache;
+
     @InjectMocks
     private DeleteUrlAccessRuleByIdUseCaseImpl useCase;
 
@@ -33,8 +39,6 @@ class DeleteUrlAccessRuleByIdUseCaseImplTest extends BaseUseCaseTest {
         Long urlId = 20L;
 
         UrlModel url = new UrlModel();
-
-        url.getMetric().incrementAccessRuleCount();
 
         when(repository.findUrlIdById(ruleId))
                 .thenReturn(Optional.of(urlId));
@@ -50,10 +54,6 @@ class DeleteUrlAccessRuleByIdUseCaseImplTest extends BaseUseCaseTest {
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getStatusCode()).isEqualTo(200);
-
-        assertThat(
-                url.getMetric().getAccessRuleCount()
-        ).isZero();
 
         InOrder order =
                 inOrder(
@@ -71,7 +71,7 @@ class DeleteUrlAccessRuleByIdUseCaseImplTest extends BaseUseCaseTest {
                 .findById(urlId);
 
         order.verify(urlRepository)
-                .save(url);
+                .incrementAccessRuleCount(urlId, -1);
 
         verifyNoMoreInteractions(
                 repository,
@@ -161,7 +161,7 @@ class DeleteUrlAccessRuleByIdUseCaseImplTest extends BaseUseCaseTest {
                 .findById(urlId);
 
         verify(urlRepository, never())
-                .save(any());
+                .incrementAccessRuleCount(anyLong(), anyInt());
 
         verifyNoMoreInteractions(
                 repository,
@@ -169,33 +169,4 @@ class DeleteUrlAccessRuleByIdUseCaseImplTest extends BaseUseCaseTest {
         );
     }
 
-    @Test
-    void should_not_decrement_below_zero() {
-
-        Long ruleId = 10L;
-        Long urlId = 20L;
-
-        UrlModel url = new UrlModel();
-
-        when(repository.findUrlIdById(ruleId))
-                .thenReturn(Optional.of(urlId));
-
-        when(repository.deleteById(ruleId))
-                .thenReturn(1);
-
-        when(urlRepository.findById(urlId))
-                .thenReturn(Optional.of(url));
-
-        Result<Void> result =
-                useCase.execute(ruleId);
-
-        assertThat(result.isSuccess()).isTrue();
-
-        assertThat(
-                url.getMetric().getAccessRuleCount()
-        ).isZero();
-
-        verify(urlRepository)
-                .save(url);
-    }
 }

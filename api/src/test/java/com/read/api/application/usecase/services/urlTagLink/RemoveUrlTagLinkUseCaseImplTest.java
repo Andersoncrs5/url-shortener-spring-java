@@ -137,8 +137,7 @@ class RemoveUrlTagLinkUseCaseImplTest extends BaseUseCaseTest {
         when(tagRepository.findById(tagId))
                 .thenReturn(Optional.of(tag));
 
-        when(urlRepository.save(url))
-                .thenReturn(url);
+        when(urlRepository.removeTag(urlId, tag.getName())).thenReturn(true);
 
         Result<UrlModel> result =
                 useCase.execute(urlId, tagId);
@@ -156,7 +155,7 @@ class RemoveUrlTagLinkUseCaseImplTest extends BaseUseCaseTest {
 
         verify(urlRepository).findById(urlId);
         verify(tagRepository).findById(tagId);
-        verify(urlRepository).save(url);
+        verify(urlRepository).removeTag(urlId, tag.getName());
     }
 
     @Test
@@ -180,8 +179,7 @@ class RemoveUrlTagLinkUseCaseImplTest extends BaseUseCaseTest {
         when(tagRepository.findById(tagId))
                 .thenReturn(Optional.of(tag));
 
-        when(urlRepository.save(url))
-                .thenReturn(url);
+        when(urlRepository.removeTag(urlId, tag.getName())).thenReturn(true);
 
         Result<UrlModel> result =
                 useCase.execute(urlId, tagId);
@@ -191,7 +189,6 @@ class RemoveUrlTagLinkUseCaseImplTest extends BaseUseCaseTest {
                 result.getValue()
         );
 
-        verify(urlRepository)
-                .save(url);
+        verify(urlRepository).removeTag(urlId, tag.getName());
     }
 }

@@ -1,5 +1,8 @@
 package com.read.api.application.usecase.services.urlRedirectRule;
 
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyInt;
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.urlRedirectRule.InsertUrlRedirectRuleUseCaseImpl;
 import com.read.api.domain.model.UrlModel; // Adicionado
@@ -25,6 +28,9 @@ class InsertUrlRedirectRuleUseCaseImplTest extends BaseUseCaseTest {
 
     @Mock
     private UrlRepository urlRepository;
+
+    @Mock
+    private UrlResolutionCacheService cache;
 
     @InjectMocks
     private InsertUrlRedirectRuleUseCaseImpl useCase;
@@ -60,7 +66,7 @@ class InsertUrlRedirectRuleUseCaseImplTest extends BaseUseCaseTest {
         // Verificações de chamada
         verify(urlRepository).findById(100L);
         verify(repository).insert(rule);
-        verify(urlRepository).save(urlMock); // Garante que a métrica modificada foi salva
+        verify(urlRepository).incrementRedirectRuleCount(100L, 1);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.read.api.application.usecase.impl.urlRedirectRule;
 
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.urlRedirectRule.InsertUrlRedirectRuleUseCase;
 import com.read.api.domain.model.UrlModel;
@@ -21,6 +22,7 @@ public class InsertUrlRedirectRuleUseCaseImpl implements InsertUrlRedirectRuleUs
 
     UrlRedirectRuleRepository repository;
     UrlRepository urlRepository;
+    UrlResolutionCacheService cache;
 
     @Override
     @ResultTransaction
@@ -37,11 +39,15 @@ public class InsertUrlRedirectRuleUseCaseImpl implements InsertUrlRedirectRuleUs
             );
         }
 
-        UrlRedirectRuleModel inserted = repository.insert(model);
+        boolean alreadyExists = repository.existsById(model.getId());
 
-        url.getMetric().incrementRedirectRuleCount();
+        UrlRedirectRuleModel inserted = alreadyExists
+                ? repository.save(model)
+                : repository.insert(model);
 
-        urlRepository.save(url);
+        if (!alreadyExists) urlRepository.incrementRedirectRuleCount(url.getId(), 1);
+
+        cache.evict(url.getShortCode());
 
         return Result.success(inserted, 201);
     }

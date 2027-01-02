@@ -1,5 +1,6 @@
 package com.read.api.application.usecase.impl.urlAccessRule;
 
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.urlAccessRule.InsertUrlAccessRuleUseCase;
 import com.read.api.domain.model.UrlAccessRuleModel;
@@ -20,6 +21,7 @@ import lombok.experimental.FieldDefaults;
 public class InsertUrlAccessRuleUseCaseImpl implements InsertUrlAccessRuleUseCase {
     UrlAccessRuleRepository repository;
     UrlRepository urlRepository;
+    UrlResolutionCacheService cache;
 
     @Override
     @ResultTransaction
@@ -32,10 +34,15 @@ public class InsertUrlAccessRuleUseCaseImpl implements InsertUrlAccessRuleUseCas
             return Result.failure("Url not found", 404);
         }
 
-        UrlAccessRuleModel inserted = repository.insert(model);
+        boolean alreadyExists = repository.existsById(model.getId());
 
-        url.getMetric().incrementAccessRuleCount();
-        urlRepository.save(url);
+        UrlAccessRuleModel inserted = alreadyExists
+                ? repository.save(model)
+                : repository.insert(model);
+
+        if (!alreadyExists) urlRepository.incrementAccessRuleCount(url.getId(), 1);
+
+        cache.evict(url.getShortCode());
 
         return Result.success(inserted, 201);
     }

@@ -1,5 +1,6 @@
 package com.read.api.repository;
 
+import org.springframework.data.mongodb.core.query.Query;
 import com.read.api.api.dto.user.UserFilter;
 import com.read.api.domain.model.UserModel;
 import com.read.api.infrastructure.persistence.entity.UserEntity;
@@ -17,7 +18,7 @@ public class UserRepositoryImplTest extends BaseRepositoryTest {
 
     @BeforeEach
     void setup() {
-        template.dropCollection(UserEntity.class);
+        template.remove(new Query(), UserEntity.class);
     }
 
     @Test

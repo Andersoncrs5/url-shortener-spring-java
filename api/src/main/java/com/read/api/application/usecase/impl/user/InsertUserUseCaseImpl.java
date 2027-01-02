@@ -23,7 +23,9 @@ public class InsertUserUseCaseImpl implements InsertUserUseCase {
     @Retry(name = "insert")
     @ObservedMetric("user.insert")
     public Result<UserModel> execute(UserModel user) {
-        UserModel saved = repository.insert(user);
+        UserModel saved = repository.existsById(user.getId())
+                ? repository.save(user)
+                : repository.insert(user);
 
         return Result.success(saved, 200);
     }

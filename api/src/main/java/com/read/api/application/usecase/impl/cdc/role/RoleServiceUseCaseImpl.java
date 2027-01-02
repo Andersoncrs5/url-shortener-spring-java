@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.impl.cdc.role;
 
+import com.read.api.domain.exceptions.CdcProcessingException;
+import java.time.Duration;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.cdc.role.RoleCdcServiceUseCase;
 import com.read.api.application.usecase.interfaces.role.DeleteRoleByIdUseCase;
@@ -22,6 +24,8 @@ import lombok.extern.slf4j.Slf4j;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class RoleServiceUseCaseImpl implements RoleCdcServiceUseCase {
 
+    private static final Duration DEDUPLICATION_TTL = Duration.ofDays(2);
+
     InsertRoleUseCase insert;
     SaveRoleUseCase save;
     DeleteRoleByIdUseCase delete;
@@ -36,7 +40,7 @@ public class RoleServiceUseCaseImpl implements RoleCdcServiceUseCase {
             TiCdcEvent<RoleCdcEvent> event
     ) {
 
-        String eventId = event.table() + ":" + event.ts() + ":" + event.es();
+        String eventId = event.deduplicationKey();
 
         if (redis.exists(eventId)) {
 
@@ -61,10 +65,9 @@ public class RoleServiceUseCaseImpl implements RoleCdcServiceUseCase {
             }
 
             if (success) {
-                redis.save(
-                        eventId,
-                        "processed"
-                );
+                redis.save(eventId, "processed", DEDUPLICATION_TTL);
+            } else {
+                throw new CdcProcessingException("CDC event was not applied: " + eventId);
             }
 
         } catch (Exception exception) {
@@ -74,6 +77,9 @@ public class RoleServiceUseCaseImpl implements RoleCdcServiceUseCase {
                     eventId,
                     exception
             );
+
+
+            throw exception;
 
         }
     }
@@ -120,20 +126,17 @@ public class RoleServiceUseCaseImpl implements RoleCdcServiceUseCase {
             TiCdcEvent<RoleCdcEvent> event
     ) {
 
-        if (event.old() == null
-                || event.old().isEmpty()) {
+        if (event.deletedRow() == null) {
 
             return false;
         }
 
         Long apiKeyId =
-                event.old()
-                        .getFirst()
-                        .id();
+                event.deletedRow().id();
 
         var result =
                 delete.execute(apiKeyId);
 
-        return result.isSuccess();
+        return result.isSuccess() || result.getStatusCode() == 404;
     }
 }

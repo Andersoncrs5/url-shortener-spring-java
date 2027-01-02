@@ -1,5 +1,8 @@
 package com.read.api.infrastructure.persistence.utils;
 
+import java.util.List;
+import java.util.Collection;
+import java.util.regex.Pattern;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 
@@ -18,7 +21,7 @@ public final class QueryUtils {
 
             query.addCriteria(
                     Criteria.where(field)
-                            .regex(value, "i")
+                            .regex(Pattern.quote(value), "i")
             );
         }
     }
@@ -36,6 +39,33 @@ public final class QueryUtils {
                             .is(value)
             );
         }
+    }
+
+    /**
+     * @param allowed values that can be read, null means no restriction
+     */
+    public static void addOwned(
+            Query query,
+            String field,
+            Object value,
+            Collection<?> allowed
+    ) {
+        if (allowed == null) {
+            addEquals(query, field, value);
+
+            return;
+        }
+
+        if (value == null) {
+            query.addCriteria(Criteria.where(field).in(allowed));
+
+            return;
+        }
+
+        query.addCriteria(
+                Criteria.where(field)
+                        .in(allowed.contains(value) ? List.of(value) : List.of())
+        );
     }
 
     public static void addRange(

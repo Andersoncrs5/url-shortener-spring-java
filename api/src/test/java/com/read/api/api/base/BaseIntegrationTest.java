@@ -131,6 +131,13 @@ public class BaseIntegrationTest {
         return list;
     }
 
+    protected String createAdmin() {
+        UserModel user = createUserFast();
+        user.getRoles().add("ADMIN");
+
+        return tokenService.generateToken(user);
+    }
+
     protected String createUser() {
 
         UserModel user = new UserModel();

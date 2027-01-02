@@ -59,7 +59,8 @@ public class UrlRedirectRuleCdcConsumer extends AbstractCdcConsumer<UrlRedirectR
                     TopicEnum.URL_REDIRECT_RULE_DLQ
             );
         } catch (JsonProcessingException e) {
-            log.error(e.getMessage(), e);
+            log.error("Invalid CDC payload", e);
+            deadLetterPublisher.publish(TopicEnum.URL_REDIRECT_RULE_DLQ, payload, e);
         }
     }
 }

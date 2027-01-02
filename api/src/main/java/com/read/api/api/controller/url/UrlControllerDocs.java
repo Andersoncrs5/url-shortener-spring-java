@@ -1,5 +1,8 @@
 package com.read.api.api.controller.url;
 
+import java.time.Instant;
+import org.springframework.web.bind.annotation.RequestParam;
+import com.read.api.api.dto.url.UrlAnalyticsDTO;
 import com.read.api.api.controller.base.DefaultApiResponses;
 import com.read.api.api.controller.base.swagger.classes.ResponseHttpUrl;
 import com.read.api.api.dto.ResponseHTTP;
@@ -71,12 +74,11 @@ public interface UrlControllerDocs {
                 - Rules like Country blocking, Expire policies, and Max Clicks are verified during this execution context.
                 
                 HTTP Status Behavior:
-                - Generates dynamic responses based on rule evaluation. If used strictly as an API fetch, returns the destination schema.
+                - 302 with the destination in the 'Location' header and without body. It is never cached by the client, so the rules are evaluated in every access.
                 """
     )
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Short code resolved successfully. Content ready for redirection.",
-                    content = @Content(schema = @Schema(implementation = ResponseHttpUrl.class))),
+            @ApiResponse(responseCode = "302", description = "Short code resolved, the destination is in the 'Location' header"),
             @ApiResponse(responseCode = "401", description = "Unauthorized - Missing or invalid 'X-Url-Password' for guarded URLs",
                     content = @Content(schema = @Schema(implementation = ResponseHTTP.class))),
             @ApiResponse(responseCode = "403", description = "Forbidden - Access denied due to active Geoblocking or rule constraints",
@@ -86,7 +88,7 @@ public interface UrlControllerDocs {
             @ApiResponse(responseCode = "429", description = "Too many requests on lookup gateway",
                     content = @Content(schema = @Schema(implementation = ResponseHTTP.class)))
     })
-    ResponseEntity<ResponseHTTP<UrlDTO>> redirectShortCode(
+    ResponseEntity<ResponseHTTP<Void>> redirectShortCode(
             @Parameter(description = "The specific token/slug representing the short link", required = true, example = "b7xK9p", in = ParameterIn.PATH)
             @PathVariable String shortCode,
 
@@ -96,7 +98,35 @@ public interface UrlControllerDocs {
             @Parameter(description = "Optional structural validation token used for encrypted private links", in = ParameterIn.HEADER, example = "securepwd123")
             @RequestHeader(value = "X-Url-Password", required = false) String password,
 
+            @Parameter(description = "Page that has the link", in = ParameterIn.HEADER)
+            @RequestHeader(value = "Referer", required = false) String referrer,
+
             @Parameter(hidden = true)
             HttpServletRequest request
+    );
+
+    @GetMapping("/{id}/analytics")
+    @Operation(
+            summary = "Find URL analytics",
+            description = "Returns the clicks grouped by hour, country, device and referrer. Without range, returns the last 7 days. Only the owner or an admin can read it."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Analytics found"),
+            @ApiResponse(responseCode = "400", description = "Invalid range, the maximum is 90 days",
+                    content = @Content(schema = @Schema(implementation = ResponseHTTP.class))),
+            @ApiResponse(responseCode = "404", description = "URL resource not found",
+                    content = @Content(schema = @Schema(implementation = ResponseHTTP.class))),
+            @ApiResponse(responseCode = "429", description = "Too many requests",
+                    content = @Content(schema = @Schema(implementation = ResponseHTTP.class)))
+    })
+    ResponseEntity<ResponseHTTP<UrlAnalyticsDTO>> findAnalytics(
+            @Parameter(description = "Unique URL numerical database identifier", required = true, example = "1024", in = ParameterIn.PATH)
+            @PathVariable @IsId Long id,
+
+            @Parameter(description = "Start of the range (ISO-8601)", example = "2026-07-01T00:00:00Z", in = ParameterIn.QUERY)
+            @RequestParam(required = false) Instant from,
+
+            @Parameter(description = "End of the range (ISO-8601)", example = "2026-07-08T00:00:00Z", in = ParameterIn.QUERY)
+            @RequestParam(required = false) Instant to
     );
 }

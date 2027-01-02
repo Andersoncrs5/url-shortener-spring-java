@@ -23,7 +23,7 @@ class DeadLetterEventControllerTest extends BaseIntegrationTest {
     void shouldFindAllDeadLetterEvents() throws Exception {
         deadLetterRepository.deleteAll();
 
-        String token = createUser();
+        String token = createAdmin();
 
         ArrayList<DeadLetterEventModel> events = createManyDeadLetterEvents(10);
 
@@ -49,7 +49,7 @@ class DeadLetterEventControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnDeadLetterEventWhenFindById() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
         DeadLetterEventModel event = createDeadLetterEvent();
 
         MvcResult result = mockMvc.perform(
@@ -79,7 +79,7 @@ class DeadLetterEventControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnNotFoundWhenDeadLetterEventDoesNotExist() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         MvcResult result = mockMvc.perform(
                         get(URL + "/" + generator.nextId())
@@ -102,7 +102,7 @@ class DeadLetterEventControllerTest extends BaseIntegrationTest {
     void shouldFilterDeadLetterEventsByStatus() throws Exception {
 
         String token =
-                createUser();
+                createAdmin();
 
         createDeadLetterEvent(DeadLetterStatus.PENDING);
         createDeadLetterEvent(DeadLetterStatus.PENDING);
@@ -133,7 +133,7 @@ class DeadLetterEventControllerTest extends BaseIntegrationTest {
     void shouldReturnEmptyPageWhenNoDeadLetterMatchesFilter() throws Exception {
 
         String token =
-                createUser();
+                createAdmin();
 
         MvcResult result = mockMvc.perform(
                         get(URL)

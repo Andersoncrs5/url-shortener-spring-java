@@ -1,5 +1,6 @@
 package com.read.api.api.controller.urlRedirectRule;
 
+import com.read.api.infrastructure.config.security.AccessGuard;
 import com.read.api.api.controller.base.RestApiController;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.api.dto.urlRedirectRule.UrlRedirectRuleDTO;
@@ -22,6 +23,7 @@ public class UrlRedirectRuleController implements UrlRedirectRuleControllerDocs 
     FindAllFilterUrlRedirectRuleUseCase findAll;
     FindUrlRedirectRuleByIdUseCase findById;
     UrlRedirectRuleMapperController mapper;
+    AccessGuard accessGuard;
 
     @Override
     @RateLimited("read-low")
@@ -29,6 +31,8 @@ public class UrlRedirectRuleController implements UrlRedirectRuleControllerDocs 
             UrlRedirectRuleFilter filter,
             UrlRedirectRulePageRequestDTO page
     ) {
+        filter.setReadableUrlIds(accessGuard.readableUrlIds());
+
         var result = findAll.execute(filter, page.toPageable());
 
         var items = result.map(mapper::toDTO);
@@ -41,6 +45,10 @@ public class UrlRedirectRuleController implements UrlRedirectRuleControllerDocs 
     @RateLimited("read-strong")
     public ResponseEntity<ResponseHTTP<UrlRedirectRuleDTO>> findById(Long id) {
         Result<UrlRedirectRuleModel> result = findById.execute(id);
+
+        if (result.isSuccess() && !accessGuard.canReadUrl(result.getValue().getUrlId())) {
+            result = Result.failure("Url Redirect Rule not found", 404);
+        }
 
         if (result.isFailure()) {
             return ResponseEntity

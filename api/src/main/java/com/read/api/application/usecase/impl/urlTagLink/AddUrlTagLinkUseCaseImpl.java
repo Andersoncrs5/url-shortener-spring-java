@@ -47,16 +47,15 @@ public class AddUrlTagLinkUseCaseImpl implements AddUrlTagLinkUseCase {
             );
         }
 
-        if (url.getTags().contains(tag.getName())) {
+        boolean added = urlRepository.addTag(urlId, tag.getName());
+
+        if (!added) {
             return Result.success(url, 200);
         }
 
         url.addTag(tag.getName());
 
-        url.getMetric().incrementTagCount();
-        UrlModel saved = urlRepository.save(url);
-
-        return Result.success(saved, 201);
+        return Result.success(url, 201);
     }
 
 }

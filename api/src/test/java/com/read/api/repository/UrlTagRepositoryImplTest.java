@@ -1,5 +1,6 @@
 package com.read.api.repository;
 
+import org.springframework.data.mongodb.core.query.Query;
 import com.read.api.api.dto.tag.UrlTagFilter;
 import com.read.api.domain.model.UrlTagModel;
 import com.read.api.domain.repository.UrlTagRepository;
@@ -22,7 +23,7 @@ public class UrlTagRepositoryImplTest extends BaseRepositoryTest {
 
     @BeforeEach
     void setup() {
-        template.dropCollection(UrlTagEntity.class);
+        template.remove(new Query(), UrlTagEntity.class);
     }
 
     @Test

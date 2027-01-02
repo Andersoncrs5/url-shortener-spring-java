@@ -1,5 +1,7 @@
 package com.read.api.infrastructure.kafka.base;
 
+import com.read.api.domain.exceptions.CdcProcessingException;
+import java.time.Duration;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,7 +17,10 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 
 @Slf4j
 @RequiredArgsConstructor
-public abstract class AbstractDlqConsumer<T> {
+public abstract class AbstractDlqConsumer {
+
+    private static final TypeReference<DeadLetterEvent<String>> TYPE =
+            new TypeReference<>() {};
 
     private final RedisCrudService cache;
     private final InsertDeadLetterEventUseCase insert;
@@ -23,66 +28,58 @@ public abstract class AbstractDlqConsumer<T> {
 
     protected void saveDeadLetter(
             ConsumerRecord<String, String> record,
-            TypeReference<DeadLetterEvent<T>> type,
             TopicEnum sourceTopic,
             TopicEnum dlqTopic,
             String eventType
     ) {
+
         String eventId = record.key();
         String cacheKey = buildCacheKey(dlqTopic, eventId);
-        String payload;
 
-        cache.save(
+        boolean firstExecution = cache.saveIfAbsent(
                 cacheKey,
-                DeadLetterStatus.PENDING
+                DeadLetterStatus.PENDING,
+                Duration.ofDays(2)
         );
 
-        DeadLetterStatus status =
-                cache.find(cacheKey, DeadLetterStatus.class)
-                        .orElse(null);
-
-        if (status != null) {
+        if (!firstExecution) {
             log.debug("DLQ event {} already processed", eventId);
             return;
         }
 
-        DeadLetterEvent<T> event;
-
         try {
-            event = mapper.readValue(record.value(), type);
-            payload = mapper.writeValueAsString(event.payload());
-        } catch (JsonProcessingException e) {
-            log.error(e.getMessage(), e);
-            throw new RuntimeException(e);
-        }
+            DeadLetterEvent<String> event = mapper.readValue(record.value(), TYPE);
 
-        DeadLetterEventModel model =
-                DeadLetterEventModel.create(
-                        Long.valueOf(eventId),
-                        sourceTopic.value(),
-                        dlqTopic.value(),
-                        eventType,
-                        payload,
-                        20
+            DeadLetterEventModel model =
+                    DeadLetterEventModel.create(
+                            Long.valueOf(eventId),
+                            sourceTopic.value(),
+                            dlqTopic.value(),
+                            eventType,
+                            event.payload(),
+                            20
+                    );
+
+            model.setId(model.getEventId());
+            model.setErrorMessage(event.error());
+
+            var result = insert.execute(model);
+
+            if (result.isFailure()) {
+                throw new CdcProcessingException(
+                        "Failed to persist DLQ event " + eventId + ": " + result.getMessage()
                 );
+            }
+        } catch (JsonProcessingException e) {
+            cache.delete(cacheKey);
+            log.error("Invalid DLQ event {}", eventId, e);
 
-        var result = insert.execute(model);
+            throw new CdcProcessingException("Invalid DLQ event " + eventId);
+        } catch (RuntimeException e) {
+            cache.delete(cacheKey);
 
-        if (!result.isSuccess()) {
-
-            log.error(
-                    "Failed to persist DLQ event {}: {}",
-                    eventId,
-                    result.getMessage()
-            );
-
-            return;
+            throw e;
         }
-
-        cache.save(
-                cacheKey,
-                DeadLetterStatus.PROCESSING
-        );
 
         log.info(
                 "DLQ event {} persisted successfully",

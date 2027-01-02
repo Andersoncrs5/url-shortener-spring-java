@@ -32,9 +32,7 @@ public class UrlModel extends BaseModel {
     @Getter(AccessLevel.NONE)
     Set<String> tags = new HashSet<>();
 
-    @Getter
-    @Setter(AccessLevel.NONE)
-    final UrlMetricModel metric = new UrlMetricModel();
+    UrlMetricModel metric = new UrlMetricModel();
 
     boolean customAlias;
     LocalDateTime deletedAt;

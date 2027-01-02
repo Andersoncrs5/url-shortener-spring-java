@@ -1,5 +1,6 @@
 package com.read.api.api.controller.deadLetterEvent;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.read.api.api.controller.base.DefaultApiResponses;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.api.dto.deadLetterEvent.DeadLetterEventDTO;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 @Tag(name = "Dead Letter Event", description = "Management and auditing of failed integration events")
 @DefaultApiResponses
+@PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
 public interface DeadLetterEventControllerDocs {
 
     @GetMapping("/{id}")

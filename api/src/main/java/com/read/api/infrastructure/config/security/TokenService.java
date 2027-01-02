@@ -1,5 +1,6 @@
 package com.read.api.infrastructure.config.security;
 
+import java.util.List;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -31,6 +32,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class TokenService {
+    private static final String ACCESS_TYPE = "access";
+
     private final JwtProperties properties;
 
     @ObservedMetric("token.generate.token")
@@ -43,6 +46,7 @@ public class TokenService {
                 .issueTime(Date.from(Instant.now()))
                 .expirationTime(Date.from(this.genExpirationDate()))
                 .claim("roles", user.getRoles())
+                .claim("type", ACCESS_TYPE)
                 .jwtID(UUID.randomUUID().toString())
                 .build();
 
@@ -75,10 +79,28 @@ public class TokenService {
                 return Result.failure(401 ,"Token expirado.");
             }
 
+            if (!ACCESS_TYPE.equals(claimsSet.getStringClaim("type"))) {
+                return Result.failure(401, "Tipo de token inválido.");
+            }
+
+
             return Result.success(claimsSet.getSubject());
         } catch (ParseException | JOSEException e) {
             log.debug("Erro ao parsear ou verificar o token: {}", e.getMessage());
             return Result.failure(401, "Token inválido.");
+        }
+    }
+
+    /**
+     * The roles are not replicated to this database, so they come from the signed token.
+     */
+    public List<String> extractRoles(String token) {
+        try {
+            List<String> roles = SignedJWT.parse(token).getJWTClaimsSet().getStringListClaim("roles");
+
+            return roles == null ? List.of() : roles;
+        } catch (ParseException e) {
+            return List.of();
         }
     }
 

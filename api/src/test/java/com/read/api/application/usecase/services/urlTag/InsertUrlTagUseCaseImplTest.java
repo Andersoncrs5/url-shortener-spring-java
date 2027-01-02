@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.services.urlTag;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.urlTag.InsertUrlTagUseCaseImpl;
 import com.read.api.domain.model.UrlTagModel;
@@ -79,7 +81,7 @@ class InsertUrlTagUseCaseImplTest extends BaseUseCaseTest {
         assertThat(captured.getName())
                 .isEqualTo("backend");
 
-        verifyNoMoreInteractions(repository);
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -102,7 +104,7 @@ class InsertUrlTagUseCaseImplTest extends BaseUseCaseTest {
         verify(repository)
                 .insert(tag);
 
-        verifyNoMoreInteractions(repository);
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -120,6 +122,6 @@ class InsertUrlTagUseCaseImplTest extends BaseUseCaseTest {
         verify(repository, times(1))
                 .insert(tag);
 
-        verifyNoMoreInteractions(repository);
+        verify(repository, never()).save(any());
     }
 }

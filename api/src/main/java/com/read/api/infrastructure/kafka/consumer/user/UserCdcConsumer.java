@@ -59,7 +59,8 @@ public class UserCdcConsumer extends AbstractCdcConsumer<UserCdcEvent> {
                     TopicEnum.USERS_DLQ
             );
         } catch (JsonProcessingException e) {
-            log.error(e.getMessage(), e);
+            log.error("Invalid CDC payload", e);
+            deadLetterPublisher.publish(TopicEnum.USERS_DLQ, payload, e);
         }
     }
 }

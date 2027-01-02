@@ -1,5 +1,6 @@
 package com.read.api.repository;
 
+import org.springframework.data.mongodb.core.query.Query;
 import com.read.api.api.dto.deadLetterEvent.DeadLetterEventFilter;
 import com.read.api.domain.enums.DeadLetterStatus;
 import com.read.api.domain.model.DeadLetterEventModel;
@@ -18,9 +19,7 @@ public class DeadLetterEventRepositoryImplTest extends BaseRepositoryTest {
 
     @BeforeEach
     void setup() {
-        template.dropCollection(
-                DeadLetterEventEntity.class
-        );
+        template.remove(new Query(), DeadLetterEventEntity.class);
     }
 
     @Test

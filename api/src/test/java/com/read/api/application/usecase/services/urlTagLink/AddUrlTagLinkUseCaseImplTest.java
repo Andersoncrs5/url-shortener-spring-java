@@ -148,8 +148,7 @@ class AddUrlTagLinkUseCaseImplTest extends BaseUseCaseTest {
         when(tagRepository.findById(tagId))
                 .thenReturn(Optional.of(tag));
 
-        when(urlRepository.save(any(UrlModel.class)))
-                .thenReturn(savedUrl);
+        when(urlRepository.addTag(urlId, tag.getName())).thenReturn(true);
 
         Result<UrlModel> result =
                 useCase.execute(urlId, tagId);
@@ -165,21 +164,7 @@ class AddUrlTagLinkUseCaseImplTest extends BaseUseCaseTest {
                         .contains("backend")
         );
 
-        ArgumentCaptor<UrlModel> captor =
-                ArgumentCaptor.forClass(
-                        UrlModel.class
-                );
-
-        verify(urlRepository)
-                .save(captor.capture());
-
-        UrlModel captured =
-                captor.getValue();
-
-        assertTrue(
-                captured.getTags()
-                        .contains("backend")
-        );
+        verify(urlRepository).addTag(urlId, "backend");
 
         verify(urlRepository)
                 .findById(urlId);
@@ -207,8 +192,7 @@ class AddUrlTagLinkUseCaseImplTest extends BaseUseCaseTest {
         when(tagRepository.findById(tagId))
                 .thenReturn(Optional.of(tag));
 
-        when(urlRepository.save(any()))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(urlRepository.addTag(urlId, tag.getName())).thenReturn(true);
 
         Result<UrlModel> result =
                 useCase.execute(urlId, tagId);
@@ -221,7 +205,6 @@ class AddUrlTagLinkUseCaseImplTest extends BaseUseCaseTest {
                         .contains("Java-Spring")
         );
 
-        verify(urlRepository)
-                .save(any());
+        verify(urlRepository).addTag(urlId, tag.getName());
     }
 }

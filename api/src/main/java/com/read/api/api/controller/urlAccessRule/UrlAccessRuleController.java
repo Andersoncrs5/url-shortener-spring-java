@@ -1,5 +1,6 @@
 package com.read.api.api.controller.urlAccessRule;
 
+import com.read.api.infrastructure.config.security.AccessGuard;
 import com.read.api.api.controller.base.RestApiController;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.api.dto.urlAccessRule.UrlAccessRuleDTO;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UrlAccessRuleController implements UrlAccessRuleControllerDocs {
     UrlAccessRuleMapperController mapper;
+    AccessGuard accessGuard;
     FindAllFilterUrlAccessRuleUseCase findAll;
     FindUrlAccessRuleByIdUseCase findById;
     ExistsByUrlIdAndTypeAndRuleValueUrlAccessRuleUseCase exists;
@@ -35,7 +37,7 @@ public class UrlAccessRuleController implements UrlAccessRuleControllerDocs {
             String ruleValue
     ) {
 
-        boolean exists =
+        boolean exists = accessGuard.canReadUrl(urlId) &&
                 this.exists.execute(
                         urlId,
                         type,
@@ -58,6 +60,8 @@ public class UrlAccessRuleController implements UrlAccessRuleControllerDocs {
             @ModelAttribute UrlAccessRuleFilter filter,
             UrlAccessRulePageRequestDTO page
     ) {
+        filter.setReadableUrlIds(accessGuard.readableUrlIds());
+
         Page<UrlAccessRuleModel> result = findAll.execute(filter, page.toPageable());
 
         var items = result.map(mapper::toDTO);
@@ -71,6 +75,10 @@ public class UrlAccessRuleController implements UrlAccessRuleControllerDocs {
         Long id
     ) {
         Result<UrlAccessRuleModel> result = findById.execute(id);
+
+        if (result.isSuccess() && !accessGuard.canReadUrl(result.getValue().getUrlId())) {
+            result = Result.failure("Url Access Rule not found", 404);
+        }
 
         if (result.isFailure()) {
             return ResponseEntity

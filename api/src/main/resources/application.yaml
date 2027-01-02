@@ -30,7 +30,8 @@ spring:
 
   data:
     mongodb:
-      uri: mongodb://root:root@mongodb_read_api:27017/admin?authSource=admin&replicaSet=rs0
+      uri: ${MONGODB_URI}
+      auto-index-creation: true
       database: url_shortener
     redis:
       host: dragonfly
@@ -42,9 +43,9 @@ spring:
   security:
     exp:
       token: 24
-      refresh: 444444
+      refresh: 168
     jwt:
-      secret: 5438y43v734vb7t40yt7y7rft47r7tv43htf3ht40f7t430ft0ft3t4fh94t3r3653667586578784658467867846786667v
+      secret: ${JWT_SECRET}
   threads:
     virtual:
       enabled: true
@@ -257,7 +258,12 @@ logging:
     console: "%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr([%X{traceId:-},%X{spanId:-}]){yellow} %clr(%-5level) %clr(%logger{36}){cyan} %clr(:-){faint} %msg%n"
     file: "{\"timestamp\":\"%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX}\",\"traceId\":\"%X{traceId:-}\",\"spanId\":\"%X{spanId:-}\",\"level\":\"%level\",\"logger\":\"%logger\",\"message\":\"%replace(%msg){'\"', '\\\"'}%ex{full}\"}%n"
 app:
+  snowflake:
+    worker-id: ${SNOWFLAKE_WORKER_ID:2}
+  geoip:
+    database-path: ${GEOIP_DATABASE_PATH:/data/geoip/GeoLite2-City.mmdb}
   http:
+    trusted-proxies: ${TRUSTED_PROXIES:}
     cors:
       allowed-origins:
         - "http://localhost:3000"

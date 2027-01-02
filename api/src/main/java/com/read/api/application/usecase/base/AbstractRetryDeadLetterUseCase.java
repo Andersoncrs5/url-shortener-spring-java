@@ -63,24 +63,16 @@ public abstract class AbstractRetryDeadLetterUseCase<
 
 
 
-        if (response.isDelete()) {
-            result = delete(
-                    (response.firstData()).id()
-            );
+        try {
+            result = apply(response);
+        } catch (RuntimeException ex) {
+            result = Result.failure(ex.getMessage(), 500);
+        }
 
-        } else if (response.isInsert()) {
-
-            result = insert(
-                    toModel(response.firstData())
-            );
-
-        } else if (response.isUpdate()) {
-
-            result = save(
-                    toModel(response.firstData())
-            );
-
-        } else {
+        if (result == null) {
+            event.markAsFailed();
+            event.setErrorMessage("Unknown event");
+            eventRepository.save(event);
 
             return Result.failure(
                     "Unknown event",
@@ -106,5 +98,18 @@ public abstract class AbstractRetryDeadLetterUseCase<
         eventRepository.save(event);
 
         return Result.success();
+    }
+
+    private Result<?> apply(TiCdcEvent<TCdc> event) {
+        if (event.isDelete()) {
+            Result<?> result = delete(event.deletedRow().id());
+
+            return result.getStatusCode() == 404 ? Result.success() : result;
+        }
+
+        if (event.isInsert()) return insert(toModel(event.firstData()));
+        if (event.isUpdate()) return save(toModel(event.firstData()));
+
+        return null;
     }
 }

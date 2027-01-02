@@ -59,7 +59,8 @@ public class RoleCdcConsumer extends AbstractCdcConsumer<RoleCdcEvent> {
                     TopicEnum.ROLES_DLQ
             );
         } catch (JsonProcessingException e) {
-            log.error(e.getMessage(), e);
+            log.error("Invalid CDC payload", e);
+            deadLetterPublisher.publish(TopicEnum.ROLES_DLQ, payload, e);
         }
     }
 }

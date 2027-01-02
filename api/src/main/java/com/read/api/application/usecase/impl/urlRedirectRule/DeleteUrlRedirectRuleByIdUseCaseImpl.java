@@ -1,5 +1,6 @@
 package com.read.api.application.usecase.impl.urlRedirectRule;
 
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.urlRedirectRule.DeleteUrlRedirectRuleByIdUseCase;
 import com.read.api.domain.model.UrlModel;
@@ -20,6 +21,7 @@ public class DeleteUrlRedirectRuleByIdUseCaseImpl implements DeleteUrlRedirectRu
 
     UrlRedirectRuleRepository repository;
     UrlRepository urlRepository;
+    UrlResolutionCacheService cache;
 
     @Override
     @ResultTransaction
@@ -47,9 +49,8 @@ public class DeleteUrlRedirectRuleByIdUseCaseImpl implements DeleteUrlRedirectRu
         UrlModel url = urlRepository.findById(urlId).orElse(null);
 
         if (url != null) {
-            url.getMetric().decrementRedirectRuleCount();
-
-            urlRepository.save(url);
+            urlRepository.incrementRedirectRuleCount(urlId, -1);
+            cache.evict(url.getShortCode());
         }
 
         return Result.success();

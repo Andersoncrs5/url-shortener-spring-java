@@ -23,7 +23,9 @@ public class InsertRoleUseCaseImpl implements InsertRoleUseCase {
     @Retry(name = "insert")
     @ObservedMetric("role.insert")
     public Result<RoleModel> execute(RoleModel role) {
-        RoleModel saved = repository.insert(role);
+        RoleModel saved = repository.existsById(role.getId())
+                ? repository.save(role)
+                : repository.insert(role);
 
         return Result.success(saved);
     }

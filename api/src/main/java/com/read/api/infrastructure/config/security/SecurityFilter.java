@@ -1,5 +1,10 @@
 package com.read.api.infrastructure.config.security;
 
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.GrantedAuthority;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.List;
 import com.read.api.domain.repository.UserRepository;
 import com.read.api.utils.metrics.observed.ObservedMetric;
 import com.read.api.utils.result.Result;
@@ -71,7 +76,7 @@ public class SecurityFilter extends OncePerRequestFilter {
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                     userDetails,
                     null,
-                    userDetails.getAuthorities()
+                    mergeAuthorities(userDetails, tokenService.extractRoles(token))
             );
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
@@ -103,4 +108,12 @@ public class SecurityFilter extends OncePerRequestFilter {
         return authHeader.replace("Bearer ", "");
     }
 
+
+    private Set<GrantedAuthority> mergeAuthorities(UserDetails userDetails, List<String> roles) {
+        Set<GrantedAuthority> authorities = new HashSet<>(userDetails.getAuthorities());
+
+        roles.forEach(role -> authorities.add(new SimpleGrantedAuthority("ROLE_" + role)));
+
+        return authorities;
+    }
 }

@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.cdc;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import java.time.Duration;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.cdc.url.UrlCdcMapper;
 import com.read.api.application.usecase.impl.cdc.url.UrlCdcServiceUseCaseImpl;
@@ -44,9 +46,7 @@ class UrlCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UrlCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("urls");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("urls:10:20");
 
         when(redis.exists("urls:10:20"))
                 .thenReturn(true);
@@ -73,9 +73,7 @@ class UrlCdcServiceUseCaseImplTest extends BaseUseCaseTest {
 
         TiCdcEvent<UrlCdcEvent> event = mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("urls");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("urls:10:20");
 
         when(event.isInsert())
                 .thenReturn(true);
@@ -118,8 +116,7 @@ class UrlCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         order.verify(redis)
                 .save(
                         "urls:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -133,9 +130,7 @@ class UrlCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UrlCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("urls");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("urls:10:20");
 
         when(event.isUpdate())
                 .thenReturn(true);
@@ -165,8 +160,7 @@ class UrlCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         verify(redis)
                 .save(
                         "urls:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -181,15 +175,12 @@ class UrlCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UrlCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("urls");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("urls:10:20");
 
         when(event.isDelete())
                 .thenReturn(true);
 
-        when(event.old())
-                .thenReturn(List.of(old));
+        when(event.deletedRow()).thenReturn(old);
 
         when(redis.exists(anyString()))
                 .thenReturn(false);
@@ -212,8 +203,7 @@ class UrlCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         verify(redis)
                 .save(
                         "urls:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -227,9 +217,7 @@ class UrlCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UrlCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("urls");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("urls:10:20");
 
         when(event.isInsert())
                 .thenReturn(true);
@@ -251,7 +239,7 @@ class UrlCdcServiceUseCaseImplTest extends BaseUseCaseTest {
                         )
                 );
 
-        useCase.process(event);
+        assertThrows(Exception.class, () -> useCase.process(event));
 
         verify(insert)
                 .execute(url);
@@ -259,8 +247,7 @@ class UrlCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         verify(redis, never())
                 .save(
                         anyString(),
-                        anyString()
-                );
+                        anyString(), any(Duration.class));
     }
 
     @Test
@@ -269,25 +256,20 @@ class UrlCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UrlCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("urls");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("urls:10:20");
 
         when(event.isDelete())
                 .thenReturn(true);
 
-        when(event.old())
-                .thenReturn(List.of());
-
         when(redis.exists(anyString()))
                 .thenReturn(false);
 
-        useCase.process(event);
+        assertThrows(Exception.class, () -> useCase.process(event));
 
         verify(delete, never())
                 .execute(anyLong());
 
         verify(redis, never())
-                .save(anyString(), anyString());
+                .save(anyString(), anyString(), any(Duration.class));
     }
 }

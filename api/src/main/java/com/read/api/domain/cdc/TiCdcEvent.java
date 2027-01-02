@@ -1,5 +1,6 @@
 package com.read.api.domain.cdc;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.read.api.domain.enums.TiCdcEventTypeEnum;
@@ -57,5 +58,26 @@ public record TiCdcEvent<T>(
 
     public T firstOld() {
         return old.isEmpty() ? null : old.getFirst();
+    }
+
+    /**
+     * In canal-json the removed row comes in "data" and "old" is null.
+     */
+    @JsonIgnore
+    public T deletedRow() {
+        return old.isEmpty() ? firstData() : old.getFirst();
+    }
+
+    /**
+     * Rows of the same transaction share "es", so the row id is part of the key.
+     * The prefix isolates this consumer from the other services that share the same cache.
+     */
+    @JsonIgnore
+    public String deduplicationKey() {
+        // In an update, "old" can have only the changed columns
+        T row = data.isEmpty() ? firstOld() : data.getFirst();
+        Long rowId = row instanceof BaseCdcEvent base ? base.id() : id;
+
+        return "cdc:read-api:" + table + ":" + type + ":" + rowId + ":" + ts + ":" + es;
     }
 }

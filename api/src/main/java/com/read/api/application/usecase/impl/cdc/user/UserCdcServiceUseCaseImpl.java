@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.impl.cdc.user;
 
+import com.read.api.domain.exceptions.CdcProcessingException;
+import java.time.Duration;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.cdc.user.UserCdcServiceUseCase;
 import com.read.api.application.usecase.interfaces.user.DeleteByIdUserUseCase;
@@ -24,6 +26,8 @@ import lombok.extern.slf4j.Slf4j;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UserCdcServiceUseCaseImpl implements UserCdcServiceUseCase {
 
+    private static final Duration DEDUPLICATION_TTL = Duration.ofDays(2);
+
     InsertUserUseCase insert;
     SaveUserUseCase save;
     DeleteByIdUserUseCase delete;
@@ -37,7 +41,7 @@ public class UserCdcServiceUseCaseImpl implements UserCdcServiceUseCase {
     public void process(
             TiCdcEvent<UserCdcEvent> event
     ) {
-        String eventId = event.table() + ":" + event.ts() + ":" + event.es();
+        String eventId = event.deduplicationKey();
 
         if (redis.exists(eventId)) {
             log.debug(
@@ -60,11 +64,15 @@ public class UserCdcServiceUseCaseImpl implements UserCdcServiceUseCase {
             }
 
             if (success) {
-                redis.save(eventId, "processed");
+                redis.save(eventId, "processed", DEDUPLICATION_TTL);
+            } else {
+                throw new CdcProcessingException("CDC event was not applied: " + eventId);
             }
 
         } catch (Exception exception) {
             log.error("Error processing CDC event: {}", eventId, exception);
+
+            throw exception;
         }
     }
 
@@ -130,8 +138,7 @@ public class UserCdcServiceUseCaseImpl implements UserCdcServiceUseCase {
             TiCdcEvent<UserCdcEvent> event
     ) {
 
-        if (event.old() == null
-                || event.old().isEmpty()) {
+        if (event.deletedRow() == null) {
 
             log.error(
                     "Delete event without old data"
@@ -141,14 +148,12 @@ public class UserCdcServiceUseCaseImpl implements UserCdcServiceUseCase {
         }
 
         Long userId =
-                event.old()
-                        .getFirst()
-                        .id();
+                event.deletedRow().id();
 
         Result<Void> result =
                 delete.execute(userId);
 
-        if (result.isFailure()) {
+        if (result.isFailure() && result.getStatusCode() != 404) {
 
             log.error(
                     "Error deleting user: {}",

@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.cdc;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import java.time.Duration;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.cdc.urlAccessRule.UrlAccessRuleCdcMapper;
 import com.read.api.application.usecase.impl.cdc.urlAccessRule.UrlAccessRuleCdcServiceUseImpl;
@@ -43,9 +45,7 @@ public class UrlAccessRuleCdcServiceUseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UrlAccessRuleCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("url_access_rule");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("url_access_rule:10:20");
 
         when(redis.exists("url_access_rule:10:20"))
                 .thenReturn(true);
@@ -72,9 +72,7 @@ public class UrlAccessRuleCdcServiceUseImplTest extends BaseUseCaseTest {
 
         TiCdcEvent<UrlAccessRuleCdcEvent> event = mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("url_access_rule");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("url_access_rule:10:20");
 
         when(event.isInsert())
                 .thenReturn(true);
@@ -117,8 +115,7 @@ public class UrlAccessRuleCdcServiceUseImplTest extends BaseUseCaseTest {
         order.verify(redis)
                 .save(
                         "url_access_rule:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -133,9 +130,7 @@ public class UrlAccessRuleCdcServiceUseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UrlAccessRuleCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("url_access_rule");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("url_access_rule:10:20");
 
         when(event.isUpdate())
                 .thenReturn(true);
@@ -165,8 +160,7 @@ public class UrlAccessRuleCdcServiceUseImplTest extends BaseUseCaseTest {
         verify(redis)
                 .save(
                         "url_access_rule:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -181,15 +175,12 @@ public class UrlAccessRuleCdcServiceUseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UrlAccessRuleCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("url_access_rule");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("url_access_rule:10:20");
 
         when(event.isDelete())
                 .thenReturn(true);
 
-        when(event.old())
-                .thenReturn(List.of(old));
+        when(event.deletedRow()).thenReturn(old);
 
         when(redis.exists(anyString()))
                 .thenReturn(false);
@@ -213,8 +204,7 @@ public class UrlAccessRuleCdcServiceUseImplTest extends BaseUseCaseTest {
         verify(redis)
                 .save(
                         "url_access_rule:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -229,9 +219,7 @@ public class UrlAccessRuleCdcServiceUseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UrlAccessRuleCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("url_access_rule");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("url_access_rule:10:20");
 
         when(event.isInsert())
                 .thenReturn(true);
@@ -253,13 +241,12 @@ public class UrlAccessRuleCdcServiceUseImplTest extends BaseUseCaseTest {
                         )
                 );
 
-        useCase.process(event);
+        assertThrows(Exception.class, () -> useCase.process(event));
 
         verify(redis, never())
                 .save(
                         anyString(),
-                        anyString()
-                );
+                        anyString(), any(Duration.class));
     }
 
     @Test
@@ -268,25 +255,20 @@ public class UrlAccessRuleCdcServiceUseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UrlAccessRuleCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("url_access_rule");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("url_access_rule:10:20");
 
         when(event.isDelete())
                 .thenReturn(true);
 
-        when(event.old())
-                .thenReturn(List.of());
-
         when(redis.exists(anyString()))
                 .thenReturn(false);
 
-        useCase.process(event);
+        assertThrows(Exception.class, () -> useCase.process(event));
 
         verify(delete, never())
                 .execute(anyLong());
 
         verify(redis, never())
-                .save(anyString(), anyString());
+                .save(anyString(), anyString(), any(Duration.class));
     }
 }

@@ -1,5 +1,7 @@
 package com.read.api.infrastructure.cache;
 
+import org.springframework.data.redis.core.script.RedisScript;
+import java.util.List;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.read.api.domain.service.RedisCrudService;
@@ -18,6 +20,15 @@ import java.util.Optional;
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class RedisCrudServiceImpl implements RedisCrudService {
+
+    private static final RedisScript<Long> INCREMENT_WITH_TTL = RedisScript.of(
+            """
+            local current = redis.call('INCR', KEYS[1])
+            if current == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+            return current
+            """,
+            Long.class
+    );
 
     StringRedisTemplate redisTemplate;
     ObjectMapper objectMapper;
@@ -126,6 +137,18 @@ public class RedisCrudServiceImpl implements RedisCrudService {
         Long value =
                 redisTemplate.opsForValue()
                         .increment(key);
+
+        return value == null ? 0L : value;
+    }
+
+    @Override
+    @ObservedMetric("redis.increment.ttl")
+    public long increment(String key, Duration ttl) {
+        Long value = redisTemplate.execute(
+                INCREMENT_WITH_TTL,
+                List.of(key),
+                String.valueOf(ttl.toMillis())
+        );
 
         return value == null ? 0L : value;
     }

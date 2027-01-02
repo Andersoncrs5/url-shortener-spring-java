@@ -1114,6 +1114,25 @@ This provides typed configuration instead of scattering configuration access thr
 
 ---
 
+## Environment variables
+
+| Variable | Description |
+| --- | --- |
+| `MONGODB_URI` | Connection of the read model (replica set) |
+| `JWT_SECRET` | Same secret of the Write API |
+| `SNOWFLAKE_WORKER_ID` | Unique per running instance (default `2`) |
+| `GEOIP_DATABASE_PATH` | File `GeoLite2-City.mmdb`. Without it the location of the clicks stays empty |
+| `TRUSTED_PROXIES` | IPs/CIDRs that can inform `X-Forwarded-For` |
+
+---
+
+# Redirect and Analytics
+
+* `GET /v1/url/r/{shortCode}` answers `302` with the `Location` header and `Cache-Control: no-store`, so every click is checked and counted. The rules of the URL (status, expiration, access and redirect rules) are evaluated on every click, also when the URL comes from the cache.
+* `GET /v1/url/{id}/analytics?from&to` returns the clicks by day, country, browser, operating system, device and referer. Only the owner or an admin can read it.
+
+---
+
 # Logging
 
 Application logging is configured through:

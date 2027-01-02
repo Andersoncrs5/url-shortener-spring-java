@@ -1,5 +1,7 @@
 package com.read.api.infrastructure.config.security;
 
+import java.time.LocalDateTime;
+import java.time.Duration;
 import com.read.api.domain.model.UserModel;
 import com.read.api.domain.repository.UserRepository;
 import com.read.api.domain.service.RedisCrudService;
@@ -48,7 +50,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                                             "User not found"
                                     ));
 
-            redis.save(key, loaded);
+            redis.save(key, loaded, Duration.ofMinutes(10));
 
             return loaded;
         });
@@ -57,7 +59,8 @@ public class CustomUserDetailsService implements UserDetailsService {
             throw new DisabledException("User disabled");
         }
 
-        if (user.getBlockedAt() != null) {
+        // "blockedAt" is the date until when the user is blocked
+        if (user.getBlockedAt() != null && user.getBlockedAt().isAfter(LocalDateTime.now())) {
             throw new LockedException("User blocked");
         }
 

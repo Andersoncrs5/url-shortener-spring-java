@@ -1,5 +1,22 @@
 package com.read.api.api.controller.url;
 
+import java.util.Locale;
+import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.net.URISyntaxException;
+import java.net.URI;
+import org.springframework.web.util.UriUtils;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.CacheControl;
+import com.read.api.utils.http.UserAgentParser;
+import com.read.api.utils.http.ClientIpResolver;
+import com.read.api.infrastructure.config.security.AccessGuard;
+import com.read.api.domain.service.GeoIpService;
+import com.read.api.domain.model.UrlAnalyticsModel;
+import com.read.api.domain.model.GeoLocationModel;
+import com.read.api.application.usecase.interfaces.urlAnalytics.FindUrlAnalyticsUseCase;
+import com.read.api.api.dto.url.UrlAnalyticsDTO;
 import com.read.api.api.controller.base.RestApiController;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.api.dto.url.AccessContextDTO;
@@ -8,8 +25,6 @@ import com.read.api.api.dto.url.UrlFilter;
 import com.read.api.application.usecase.interfaces.url.FindAllUrlUseCase;
 import com.read.api.application.usecase.interfaces.url.FindUrlByIdUseCase;
 import com.read.api.application.usecase.interfaces.url.FindUrlByShortCodeUseCase;
-import com.read.api.domain.enums.BrowserEnum;
-import com.read.api.domain.enums.OperatingSystemEnum;
 import com.read.api.domain.model.UrlModel;
 import com.read.api.utils.annotation.ratelimit.RateLimited;
 import com.read.api.utils.result.Result;
@@ -31,11 +46,19 @@ public class UrlController implements UrlControllerDocs {
     FindAllUrlUseCase findAll;
     FindUrlByShortCodeUseCase findByShortCode;
     FindUrlByIdUseCase findById;
+    FindUrlAnalyticsUseCase findAnalytics;
+    ClientIpResolver clientIpResolver;
+    GeoIpService geoIpService;
+    AccessGuard accessGuard;
 
     @Override
     @RateLimited("read-strong")
     public ResponseEntity<ResponseHTTP<UrlDTO>> findById(Long id) {
         Result<UrlModel> result = findById.execute(id);
+
+        if (result.isSuccess() && !accessGuard.canRead(result.getValue().getUserId())) {
+            result = Result.failure("Url not found", 404);
+        }
 
         if (result.isFailure()) {
             return ResponseEntity
@@ -58,6 +81,8 @@ public class UrlController implements UrlControllerDocs {
             UrlFilter filter,
             UrlPageRequestDTO page
     ) {
+        if (!accessGuard.isAdmin()) filter.setUserId(accessGuard.requireUserId());
+
         Page<UrlModel> result = findAll.execute(filter, page.toPageable());
 
         var items = result.map(mapper::toDTO);
@@ -67,28 +92,28 @@ public class UrlController implements UrlControllerDocs {
 
     @Override
     @RateLimited("read-strong")
-    public ResponseEntity<ResponseHTTP<UrlDTO>> redirectShortCode(
+    public ResponseEntity<ResponseHTTP<Void>> redirectShortCode(
             String shortCode,
             String userAgent,
             String password,
+            String referrer,
             HttpServletRequest request
     ) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isBlank() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-
-        OperatingSystemEnum os = parseOperatingSystem(userAgent);
-        BrowserEnum browser = parseBrowser(userAgent);
+        String ip = clientIpResolver.resolve(request);
+        GeoLocationModel location = geoIpService.locate(ip);
 
         AccessContextDTO accessContext = new AccessContextDTO(
                 Optional.ofNullable(ip),
-                Optional.empty(),
-                Optional.empty(),
-                Optional.empty(),
-                Optional.ofNullable(os),
-                Optional.ofNullable(browser),
-                Optional.of(request.getUserPrincipal() != null),
+                location.countryCode(),
+                location.region(),
+                location.continent(),
+                Optional.ofNullable(UserAgentParser.parseOperatingSystem(userAgent)),
+                Optional.ofNullable(UserAgentParser.parseBrowser(userAgent)),
+                Optional.ofNullable(UserAgentParser.parseDevice(userAgent)),
+                parseReferrer(referrer),
+                Optional.of(accessGuard.currentUserId().isPresent()),
+                accessGuard.currentUserId(),
+                Optional.of(accessGuard.isAdmin()),
                 Optional.ofNullable(password)
         );
 
@@ -97,32 +122,74 @@ public class UrlController implements UrlControllerDocs {
         if (result.isFailure()) {
             return ResponseEntity
                     .status(result.getStatusCode())
+                    .cacheControl(CacheControl.noStore())
                     .body(ResponseHTTP.error(result.getMessage()));
         }
 
         return ResponseEntity.status(result.getStatusCode())
-                .body(ResponseHTTP.success(mapper.toDTO(result.getValue()), "Redirect successful"));
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.LOCATION, toLocation(result.getValue().getOriginalUrl()))
+                .build();
     }
 
-    private OperatingSystemEnum parseOperatingSystem(String userAgent) {
-        if (userAgent == null) return null;
-        String ua = userAgent.toLowerCase();
-        if (ua.contains("windows")) return OperatingSystemEnum.WINDOWS;
-        if (ua.contains("mac")) return OperatingSystemEnum.MACOS;
-        if (ua.contains("linux")) return OperatingSystemEnum.LINUX;
-        if (ua.contains("android")) return OperatingSystemEnum.ANDROID;
-        if (ua.contains("iphone") || ua.contains("ipad")) return OperatingSystemEnum.IOS;
-        return null;
+    @Override
+    @RateLimited("read-low")
+    public ResponseEntity<ResponseHTTP<UrlAnalyticsDTO>> findAnalytics(
+            Long id,
+            Instant from,
+            Instant to
+    ) {
+        if (!accessGuard.canReadUrl(id)) {
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(ResponseHTTP.error("Url not found"));
+        }
+
+        Result<UrlAnalyticsModel> result = findAnalytics.execute(id, from, to);
+
+        if (result.isFailure()) {
+            return ResponseEntity
+                    .status(result.getStatusCode())
+                    .body(ResponseHTTP.error(result.getMessage()));
+        }
+
+        return ResponseEntity.status(result.getStatusCode())
+                .body(
+                        ResponseHTTP.success(
+                                mapper.toDTO(result.getValue()),
+                                "Analytics found"
+                        )
+                );
     }
 
-    private BrowserEnum parseBrowser(String userAgent) {
-        if (userAgent == null) return null;
-        String ua = userAgent.toLowerCase();
-        if (ua.contains("chrome")) return BrowserEnum.CHROME;
-        if (ua.contains("firefox")) return BrowserEnum.FIREFOX;
-        if (ua.contains("safari") && !ua.contains("chrome")) return BrowserEnum.SAFARI;
-        if (ua.contains("edge")) return BrowserEnum.EDGE;
-        return null;
+    /**
+     * Only the host is kept, the path of the referrer can have personal data.
+     */
+    private Optional<String> parseReferrer(String referrer) {
+        if (referrer == null || referrer.isBlank()) return Optional.empty();
+
+        try {
+            return Optional.ofNullable(new URI(referrer.trim()).getHost())
+                    .map(host -> host.toLowerCase(Locale.ROOT));
+        } catch (URISyntaxException e) {
+            return Optional.empty();
+        }
     }
 
+    /**
+     * Header values only accept ASCII. What is already encoded in the url is not touched.
+     */
+    private String toLocation(String url) {
+        StringBuilder location = new StringBuilder();
+
+        url.codePoints().forEach(codePoint -> {
+            if (codePoint > ' ' && codePoint < 127) {
+                location.appendCodePoint(codePoint);
+            } else {
+                location.append(UriUtils.encode(Character.toString(codePoint), StandardCharsets.UTF_8));
+            }
+        });
+
+        return location.toString();
+    }
 }

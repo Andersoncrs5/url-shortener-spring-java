@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.impl.cdc.urlTag;
 
+import com.read.api.domain.exceptions.CdcProcessingException;
+import java.time.Duration;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.cdc.urlTag.UrlTagCdcServiceUseCase;
 import com.read.api.application.usecase.interfaces.urlTag.DeleteUrlTagByIdUseCase;
@@ -22,6 +24,8 @@ import lombok.extern.slf4j.Slf4j;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UrlTagCdcServiceUseCaseImpl implements UrlTagCdcServiceUseCase {
 
+    private static final Duration DEDUPLICATION_TTL = Duration.ofDays(2);
+
     InsertUrlTagUseCase insert;
     SaveUrlTagUseCase save;
     DeleteUrlTagByIdUseCase delete;
@@ -36,7 +40,7 @@ public class UrlTagCdcServiceUseCaseImpl implements UrlTagCdcServiceUseCase {
             TiCdcEvent<UrlTagCdcEvent> event
     ) {
 
-        String eventId = event.table() + ":" + event.ts() + ":" + event.es();
+        String eventId = event.deduplicationKey();
 
         if (redis.exists(eventId)) {
 
@@ -61,10 +65,9 @@ public class UrlTagCdcServiceUseCaseImpl implements UrlTagCdcServiceUseCase {
             }
 
             if (success) {
-                redis.save(
-                        eventId,
-                        "processed"
-                );
+                redis.save(eventId, "processed", DEDUPLICATION_TTL);
+            } else {
+                throw new CdcProcessingException("CDC event was not applied: " + eventId);
             }
 
         } catch (Exception exception) {
@@ -74,6 +77,9 @@ public class UrlTagCdcServiceUseCaseImpl implements UrlTagCdcServiceUseCase {
                     eventId,
                     exception
             );
+
+
+            throw exception;
 
         }
     }
@@ -112,20 +118,17 @@ public class UrlTagCdcServiceUseCaseImpl implements UrlTagCdcServiceUseCase {
             TiCdcEvent<UrlTagCdcEvent> event
     ) {
 
-        if (event.old() == null
-                || event.old().isEmpty()) {
+        if (event.deletedRow() == null) {
 
             return false;
         }
 
         Long tagId =
-                event.old()
-                        .getFirst()
-                        .id();
+                event.deletedRow().id();
 
         var result =
                 delete.execute(tagId);
 
-        return result.isSuccess();
+        return result.isSuccess() || result.getStatusCode() == 404;
     }
 }

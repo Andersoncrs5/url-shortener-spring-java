@@ -1,5 +1,6 @@
 package com.read.api.api.dto.urlRedirectRule;
 
+import java.util.List;
 import com.read.api.api.dto.base.BaseFilter;
 import com.read.api.domain.enums.BrowserEnum;
 import com.read.api.domain.enums.ContinentEnum;
@@ -63,4 +64,10 @@ public class UrlRedirectRuleFilter extends BaseFilter {
 
     @Schema(description = "Ending date range filter threshold capturing rules scheduled to expire before a specific timestamp window", example = "2026-07-02T23:59:59")
     LocalDateTime endAtBefore;
+
+    /**
+     * Filled by the server, null means no restriction.
+     */
+    @Schema(hidden = true)
+    List<Long> readableUrlIds;
 }

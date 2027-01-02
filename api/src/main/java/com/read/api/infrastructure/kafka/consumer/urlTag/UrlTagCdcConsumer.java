@@ -59,7 +59,8 @@ public class UrlTagCdcConsumer extends AbstractCdcConsumer<UrlTagCdcEvent> {
                     TopicEnum.URL_TAG_DLQ
             );
         } catch (JsonProcessingException e) {
-            log.error(e.getMessage(), e);
+            log.error("Invalid CDC payload", e);
+            deadLetterPublisher.publish(TopicEnum.URL_TAG_DLQ, payload, e);
         }
     }
 }

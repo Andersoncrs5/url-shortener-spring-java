@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.cdc;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import java.time.Duration;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.cdc.user.UserCdcMapper;
 import com.read.api.application.usecase.impl.cdc.user.UserCdcServiceUseCaseImpl;
@@ -36,9 +38,7 @@ class UserCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UserCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("users");
-        when(event.ts()).thenReturn(1L);
-        when(event.es()).thenReturn(2L);
+        when(event.deduplicationKey()).thenReturn("users:1:2");
 
         when(redis.exists("users:1:2")).thenReturn(true);
 
@@ -82,9 +82,7 @@ class UserCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UserCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("users");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("users:10:20");
 
         when(event.isInsert()).thenReturn(true);
 
@@ -121,8 +119,7 @@ class UserCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         order.verify(redis)
                 .save(
                         "users:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -137,9 +134,7 @@ class UserCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UserCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("users");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("users:10:20");
 
         when(event.isUpdate())
                 .thenReturn(true);
@@ -164,8 +159,7 @@ class UserCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         verify(redis)
                 .save(
                         "users:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -192,12 +186,10 @@ class UserCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UserCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("users");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("users:10:20");
 
         when(event.isDelete()).thenReturn(true);
-        when(event.old()).thenReturn(List.of(old));
+        when(event.deletedRow()).thenReturn(old);
         when(redis.exists(anyString())).thenReturn(false);
         when(delete.execute(99L)).thenReturn(Result.success());
 
@@ -212,8 +204,7 @@ class UserCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         verify(redis)
                 .save(
                         "users:10:20",
-                        "processed"
-                );
+                        "processed", Duration.ofDays(2));
     }
 
     @Test
@@ -228,9 +219,7 @@ class UserCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         TiCdcEvent<UserCdcEvent> event =
                 mock(TiCdcEvent.class);
 
-        when(event.table()).thenReturn("users");
-        when(event.ts()).thenReturn(10L);
-        when(event.es()).thenReturn(20L);
+        when(event.deduplicationKey()).thenReturn("users:10:20");
 
         when(event.isInsert())
                 .thenReturn(true);
@@ -252,7 +241,7 @@ class UserCdcServiceUseCaseImplTest extends BaseUseCaseTest {
                         )
                 );
 
-        useCase.process(event);
+        assertThrows(Exception.class, () -> useCase.process(event));
 
         verify(insert)
                 .execute(user);
@@ -260,7 +249,6 @@ class UserCdcServiceUseCaseImplTest extends BaseUseCaseTest {
         verify(redis, never())
                 .save(
                         anyString(),
-                        anyString()
-                );
+                        anyString(), any(Duration.class));
     }
 }

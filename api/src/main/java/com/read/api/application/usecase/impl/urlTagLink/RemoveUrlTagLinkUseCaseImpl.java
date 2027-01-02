@@ -48,21 +48,10 @@ public class RemoveUrlTagLinkUseCaseImpl implements RemoveUrlTagLinkUseCase {
             );
         }
 
-        if (!url.getTags().contains(tag.getName())) {
-            return Result.success(
-                    url,
-                    200
-            );
+        if (urlRepository.removeTag(urlId, tag.getName())) {
+            url.removeTag(tag.getName());
         }
 
-        url.removeTag(tag.getName());
-
-        url.getMetric().decrementTagCount();
-        UrlModel saved = urlRepository.save(url);
-
-        return Result.success(
-                saved,
-                200
-        );
+        return Result.success(url, 200);
     }
 }

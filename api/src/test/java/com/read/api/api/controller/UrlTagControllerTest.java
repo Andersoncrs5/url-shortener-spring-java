@@ -19,7 +19,7 @@ public class UrlTagControllerTest extends BaseIntegrationTest {
     @Test
     void shouldFindAllUrlTag() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         createUrlTags(10);
 
@@ -47,7 +47,7 @@ public class UrlTagControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnUrlTagWhenFindById() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         UrlTagModel rule = createUrlTag();
 
@@ -89,7 +89,7 @@ public class UrlTagControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnNotFoundWhenFindById() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         MvcResult result =
                 mockMvc.perform(
@@ -116,7 +116,7 @@ public class UrlTagControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnTrueWhenNameExists() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         UrlTagModel tag = createUrlTag();
 
@@ -159,7 +159,7 @@ public class UrlTagControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnFalseWhenNameDoesNotExist() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         MvcResult result =
                 mockMvc.perform(
@@ -203,7 +203,7 @@ public class UrlTagControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnTrueWhenSlugExists() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         UrlTagModel tag = createUrlTag();
 
@@ -246,7 +246,7 @@ public class UrlTagControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnFalseWhenSlugDoesNotExist() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         MvcResult result =
                 mockMvc.perform(

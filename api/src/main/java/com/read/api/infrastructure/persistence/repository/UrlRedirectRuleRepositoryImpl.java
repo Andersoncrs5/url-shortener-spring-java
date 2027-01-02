@@ -93,7 +93,7 @@ public class UrlRedirectRuleRepositoryImpl
 
             applyBaseFilter(query, filter);
 
-            QueryUtils.addEquals(query, "urlId", filter.getUrlId());
+            QueryUtils.addOwned(query, "urlId", filter.getUrlId(), filter.getReadableUrlIds());
             QueryUtils.addLike(query, "countryCode", filter.getCountryCode());
             QueryUtils.addLike(query, "region", filter.getRegion());
             QueryUtils.addEquals(query, "continent", filter.getContinent());

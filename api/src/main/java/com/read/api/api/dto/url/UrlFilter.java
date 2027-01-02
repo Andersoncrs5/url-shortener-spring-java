@@ -52,8 +52,6 @@ public class UrlFilter extends BaseFilter {
     @Schema(description = "Set matrix collection containing tag category string name tokens used for analytical lookups")
     Set<String> tags = new HashSet<>();
 
-    @Schema(description = "Internal security credential match lookup search parameter string")
-    String passwordHash;
 
     @Schema(description = "Isolate records by custom slug identifier configuration assignments", example = "true")
     Boolean customAlias;

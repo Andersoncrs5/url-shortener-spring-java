@@ -1,5 +1,6 @@
 package com.read.api.application.usecase.services.url;
 
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.url.DeleteUrlByIdUseCaseImpl;
 import com.read.api.domain.model.UrlModel;
@@ -20,6 +21,9 @@ class DeleteUrlByIdUseCaseImplTest extends BaseUseCaseTest {
 
     @Mock
     private UrlRepository repository;
+
+    @Mock
+    private UrlResolutionCacheService cache;
 
     @InjectMocks
     private DeleteUrlByIdUseCaseImpl useCase;
@@ -43,7 +47,7 @@ class DeleteUrlByIdUseCaseImplTest extends BaseUseCaseTest {
 
         verify(repository).findById(1L);
         verify(repository).deleteById(1L);
-        verify(redis).delete("url:abc123");
+        verify(cache).evict("abc123");
     }
 
     @Test
@@ -60,7 +64,7 @@ class DeleteUrlByIdUseCaseImplTest extends BaseUseCaseTest {
 
         verify(repository).findById(1L);
         verify(repository, never()).deleteById(anyLong());
-        verify(redis, never()).delete(anyString());
+        verify(cache, never()).evict(anyString());
     }
 
     @Test
@@ -78,8 +82,7 @@ class DeleteUrlByIdUseCaseImplTest extends BaseUseCaseTest {
 
         useCase.execute(10L);
 
-        verify(redis, times(1))
-                .delete("url:my-code");
+        verify(cache).evict("my-code");
     }
 
     @Test

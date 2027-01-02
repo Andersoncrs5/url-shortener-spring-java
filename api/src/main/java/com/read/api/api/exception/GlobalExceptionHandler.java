@@ -1,5 +1,7 @@
 package com.read.api.api.exception;
 
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.security.access.AccessDeniedException;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.domain.utils.ValidationErrorItem;
 import com.read.api.domain.utils.ValidationErrorResponse;
@@ -25,6 +27,34 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(
+            AccessDeniedException.class
+    )
+    public ResponseEntity<ResponseHTTP<Void>> handleAccessDenied(
+            AccessDeniedException exception
+    ) {
+        log.warn("Access denied: {}", exception.getMessage());
+
+        return ResponseEntity
+                .status(HttpStatus.FORBIDDEN)
+                .body(
+                        ResponseHTTP.error("You do not have permission to access this resource")
+                );
+    }
+
+    @ExceptionHandler(
+            MethodArgumentTypeMismatchException.class
+    )
+    public ResponseEntity<ResponseHTTP<Void>> handleTypeMismatch(
+            MethodArgumentTypeMismatchException exception
+    ) {
+        return ResponseEntity
+                .badRequest()
+                .body(
+                        ResponseHTTP.error("Invalid value for '" + exception.getName() + "'")
+                );
+    }
 
     @ExceptionHandler(
             ConstraintViolationException.class

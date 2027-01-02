@@ -16,6 +16,9 @@ public enum TopicEnum {
     URL_REDIRECT_RULE("url_redirect_rules"),
     URL_REDIRECT_RULE_DLQ("url_redirect_rules.dlq"),
 
+    URL_CLICKED("url.clicked"),
+    URL_CLICKED_DLQ("url.clicked.dlq"),
+
     URLS("urls"),
     URLS_DLQ("urls.dlq"),
 

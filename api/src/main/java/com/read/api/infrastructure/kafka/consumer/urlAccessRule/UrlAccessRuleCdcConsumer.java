@@ -63,7 +63,8 @@ public class UrlAccessRuleCdcConsumer extends AbstractCdcConsumer<UrlAccessRuleC
                     TopicEnum.URL_ACCESS_RULE_DLQ
             );
         } catch (JsonProcessingException e) {
-            log.error(e.getMessage(), e);
+            log.error("Invalid CDC payload", e);
+            deadLetterPublisher.publish(TopicEnum.URL_ACCESS_RULE_DLQ, payload, e);
         }
     }
 }

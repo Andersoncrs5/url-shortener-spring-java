@@ -5,24 +5,35 @@ import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.url.FindUrlByShortCodeUseCase;
 import com.read.api.application.usecase.interfaces.urlAccessRule.FindAllUrlAccessRuleByUrlIdUseCase;
 import com.read.api.domain.enums.UrlAccessRuleTypeEnum;
+import com.read.api.domain.enums.UrlAccessTypeEnum;
 import com.read.api.domain.enums.UrlStatusEnum;
+import com.read.api.domain.event.UrlClickedEvent;
 import com.read.api.domain.model.UrlAccessRuleModel;
 import com.read.api.domain.model.UrlModel;
 import com.read.api.domain.model.UrlRedirectRuleModel;
+import com.read.api.domain.model.UrlResolutionModel;
 import com.read.api.domain.repository.UrlRedirectRuleRepository;
 import com.read.api.domain.repository.UrlRepository;
 import com.read.api.domain.service.RedisCrudService;
-import com.read.api.infrastructure.tx.ResultTransaction;
+import com.read.api.domain.service.UrlClickPublisher;
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.utils.metrics.observed.ObservedMetric;
 import com.read.api.utils.result.Result;
 import io.github.resilience4j.retry.annotation.Retry;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @UseCase
 @RequiredArgsConstructor
@@ -33,173 +44,305 @@ public class FindUrlByShortCodeUseCaseImpl implements FindUrlByShortCodeUseCase 
     FindAllUrlAccessRuleByUrlIdUseCase findAllUrl;
     UrlRedirectRuleRepository urlRedirectRuleRepository;
     RedisCrudService redis;
+    UrlResolutionCacheService cache;
+    UrlClickPublisher clickPublisher;
+    PasswordEncoder passwordEncoder;
 
     @Override
     @Retry(name = "read")
-    @ResultTransaction(readOnly = true)
     @ObservedMetric("url.find.code")
     public Result<UrlModel> execute(String code, AccessContextDTO dto) {
-        String key = "url:" + code;
+        UrlResolutionModel resolution = resolve(code).orElse(null);
 
-        var cached = redis.find(key, UrlModel.class);
-        if (cached.isPresent()) {
-            return Result.success(cached.get());
-        }
-
-        UrlModel url = repository.findByShortCode(code).orElse(null);
-
-        if (url == null) {
+        if (resolution == null) {
             return Result.failure("Url not found", 404);
         }
 
-        if (!url.getStatus().equals(UrlStatusEnum.ACTIVE)) {
-            return Result.failure("Url is " + url.getStatus().name(), 400);
-        }
-
-        List<UrlAccessRuleModel> accessRules = findAllUrl.execute(url.getId());
-        List<UrlRedirectRuleModel> redirectRules = urlRedirectRuleRepository.findActiveRulesByUrlId(url.getId());
-
+        UrlModel url = resolution.url();
         LocalDateTime now = LocalDateTime.now();
-        for (UrlAccessRuleModel rule : accessRules) {
-            if (!rule.isActive()) continue;
-            if (rule.getExpiresAt() != null && rule.getExpiresAt().isBefore(now)) continue;
 
-            switch (rule.getType()) {
-                case EXPIRES_AT -> {
-                    LocalDateTime expiresAt = LocalDateTime.parse(rule.getRuleValue());
-                    if (now.isAfter(expiresAt)) {
-                        return failAndLogMetric(url, rule.getType(), "Link expired", 403);
-                    }
-                }
+        if (url.getStatus() != UrlStatusEnum.ACTIVE) {
+            return Result.failure("Url is " + url.getStatus(), 400);
+        }
 
-                case MAX_CLICKS -> {
-                    long currentClicks = url.getMetric().getRedirects();
-                    long maxClicks = Long.parseLong(rule.getRuleValue());
+        List<UrlAccessRuleModel> rules = resolution.accessRules()
+                .stream()
+                .filter(UrlAccessRuleModel::isActive)
+                .filter(rule -> isApplicable(rule, now))
+                .toList();
 
-                    if (currentClicks >= maxClicks) {
-                        return failAndLogMetric(url, rule.getType(), "Maximum clicks reached", 403);
-                    }
-                }
+        Denial denial = checkUrl(url, dto, now)
+                .or(() -> checkAllowLists(rules, dto))
+                .or(() -> checkRules(url, rules, dto, now))
+                .orElse(null);
 
-                case PASSWORD -> {
-                    return failAndLogMetric(url, rule.getType(), "Password required", 401);
-                }
+        boolean redirectCounted = false;
 
-                case COUNTRY_BLOCK -> {
-                    if (dto.countryCode().isEmpty()) {
-                        return failAndLogMetric(url, rule.getType(), "Country Code is required", 400);
-                    }
-                    if (rule.getRuleValue().equalsIgnoreCase(dto.countryCode().get())) {
-                        return failAndLogMetric(url, rule.getType(), "This country is blocked", 403);
-                    }
-                }
+        // Last check, it only consumes a click when every other rule allowed the access
+        if (denial == null) {
+            Long maxClicks = rules.stream()
+                    .filter(rule -> rule.getType() == UrlAccessRuleTypeEnum.MAX_CLICKS)
+                    .map(rule -> Long.parseLong(rule.getRuleValue()))
+                    .min(Comparator.naturalOrder())
+                    .orElse(null);
 
-                case IP_BLOCK -> {
-                    if (dto.ip().isEmpty()) {
-                        return failAndLogMetric(url, rule.getType(), "Ip is required", 400);
-                    }
-                    if (rule.getRuleValue().equalsIgnoreCase(dto.ip().get())) {
-                        return failAndLogMetric(url, rule.getType(), "This IP is blocked", 403);
-                    }
-                }
+            if (maxClicks != null) {
+                redirectCounted = repository.registerLimitedRedirect(url.getId(), maxClicks);
 
-                case COUNTRY_ALLOW -> {
-                    if (dto.countryCode().isEmpty()) {
-                        return Result.failure("Country Code is required", 400);
-                    }
-                    if (!rule.getRuleValue().equalsIgnoreCase(dto.countryCode().get())) {
-                        return failAndLogMetric(url, rule.getType(), "Country not allowed", 403);
-                    }
-                }
-
-                case IP_ALLOW -> {
-                    if (dto.ip().isEmpty()) {
-                        return failAndLogMetric(url, rule.getType(), "Ip is required", 400);
-                    }
-                    if (!rule.getRuleValue().equalsIgnoreCase(dto.ip().get())) {
-                        return failAndLogMetric(url, rule.getType(), "IP not allowed", 403);
-                    }
-                }
-
-                case REQUIRE_AUTH -> {
-                    boolean authenticated = dto.authenticated().orElse(false);
-                    if (!authenticated) {
-                        return failAndLogMetric(url, rule.getType(), "Authentication required", 401);
-                    }
-                }
-
-                case USER_AGENT_BLOCK -> {
-                    if (dto.browser().isEmpty()) {
-                        return Result.failure("Browser is required", 400);
-                    }
-                    boolean blocked = rule.getRuleValue().equalsIgnoreCase(dto.browser().get().name());
-                    if (blocked) {
-                        return failAndLogMetric(url, rule.getType(), "Browser blocked", 403);
-                    }
-                }
-
-                case RATE_LIMIT -> {
-                    if (dto.ip().isEmpty()) {
-                        return Result.failure("Ip is required", 400);
-                    }
-                    String rateKey = "rate-limit:" + url.getId() + ":" + dto.ip().get();
-                    long current = redis.increment(rateKey);
-                    redis.expire(rateKey, Duration.ofMinutes(1));
-
-                    long max = Long.parseLong(rule.getRuleValue());
-                    if (current > max) {
-                        return failAndLogMetric(url, rule.getType(), "Too many requests", 429);
-                    }
+                if (!redirectCounted) {
+                    denial = new Denial(UrlAccessRuleTypeEnum.MAX_CLICKS, "Maximum clicks reached", 403);
                 }
             }
         }
 
-        UrlRedirectRuleModel selectedRule = null;
-        for (UrlRedirectRuleModel rule : redirectRules) {
-            if (!rule.isActive()) continue;
-            if (rule.getStartAt() != null && now.isBefore(rule.getStartAt())) continue;
-            if (rule.getEndAt() != null && now.isAfter(rule.getEndAt())) continue;
-            if (!matches(rule, dto)) continue;
-            if (selectedRule == null || rule.getPriority() > selectedRule.getPriority()) {
-                selectedRule = rule;
-            }
+        publishClick(url, dto, denial, redirectCounted);
+
+        if (denial != null) {
+            return Result.failure(denial.message(), denial.statusCode());
         }
 
-        url.getMetric().incrementRedirects();
-
-        if (selectedRule != null) {
-            UrlModel redirectUrl = new UrlModel();
-            redirectUrl.setId(url.getId());
-            redirectUrl.setShortCode(url.getShortCode());
-            redirectUrl.setOriginalUrl(selectedRule.getRedirectUrl());
-
-            repository.save(url);
-
-            return Result.success(redirectUrl);
-        }
-
-        dto.continent().ifPresent(c -> url.getMetric().incrementContinent(c));
-        dto.browser().ifPresent(b -> url.getMetric().incrementBrowser(b));
-        dto.os().ifPresent(o -> url.getMetric().incrementOperatingSystem(o));
-
-        repository.save(url);
-        redis.save(key, url, Duration.ofMinutes(10));
-
-        return Result.success(url, 301);
+        return Result.success(chooseDestination(url, resolution.redirectRules(), dto, now), 302);
     }
 
-    private Result<UrlModel> failAndLogMetric(UrlModel url, UrlAccessRuleTypeEnum type, String message, int statusCode) {
-        url.getMetric().incrementBlocked(type);
-        repository.save(url);
-        return Result.failure(message, statusCode);
+    private Optional<UrlResolutionModel> resolve(String code) {
+        Optional<UrlResolutionModel> cached = cache.find(code);
+
+        if (cached.isPresent()) return cached;
+
+        Optional<UrlResolutionModel> loaded = repository.findByShortCode(code)
+                .map(url -> new UrlResolutionModel(
+                        url,
+                        findAllUrl.execute(url.getId()),
+                        urlRedirectRuleRepository.findActiveRulesByUrlId(url.getId())
+                ));
+
+        loaded.ifPresent(resolution -> cache.save(code, resolution));
+
+        return loaded;
+    }
+
+    /**
+     * For every type but EXPIRES_AT, "expiresAt" is the date when the rule stops to be valid.
+     */
+    private boolean isApplicable(UrlAccessRuleModel rule, LocalDateTime now) {
+        return rule.getType() == UrlAccessRuleTypeEnum.EXPIRES_AT
+                || rule.getExpiresAt() == null
+                || rule.getExpiresAt().isAfter(now);
+    }
+
+    private Optional<Denial> checkUrl(UrlModel url, AccessContextDTO dto, LocalDateTime now) {
+        if (url.getExpiresAt() != null && !url.getExpiresAt().isAfter(now)) {
+            return deny(UrlAccessRuleTypeEnum.EXPIRES_AT, "Link expired", 403);
+        }
+
+        if (url.getAccessType() == UrlAccessTypeEnum.PRIVATE && !canOpenPrivate(url, dto)) {
+            return dto.userId().isEmpty()
+                    ? deny(UrlAccessRuleTypeEnum.REQUIRE_AUTH, "Authentication required", 401)
+                    : deny(UrlAccessRuleTypeEnum.REQUIRE_AUTH, "This link is private", 403);
+        }
+
+        boolean hasPassword = url.getPasswordHash() != null && !url.getPasswordHash().isBlank();
+
+        if (url.getAccessType() == UrlAccessTypeEnum.PASSWORD_PROTECTED && hasPassword) {
+            return checkPassword(url.getPasswordHash(), dto);
+        }
+
+        return Optional.empty();
+    }
+
+    private boolean canOpenPrivate(UrlModel url, AccessContextDTO dto) {
+        return dto.admin().orElse(false)
+                || dto.userId().filter(id -> id.equals(url.getUserId())).isPresent();
+    }
+
+    /**
+     * More than one allow rule means "any of them".
+     */
+    private Optional<Denial> checkAllowLists(List<UrlAccessRuleModel> rules, AccessContextDTO dto) {
+        List<String> countries = valuesOf(rules, UrlAccessRuleTypeEnum.COUNTRY_ALLOW);
+
+        if (!countries.isEmpty()) {
+            if (dto.countryCode().isEmpty()) {
+                return deny(UrlAccessRuleTypeEnum.COUNTRY_ALLOW, "Country Code is required", 400);
+            }
+
+            if (countries.stream().noneMatch(dto.countryCode().get()::equalsIgnoreCase)) {
+                return deny(UrlAccessRuleTypeEnum.COUNTRY_ALLOW, "Country not allowed", 403);
+            }
+        }
+
+        List<String> ips = valuesOf(rules, UrlAccessRuleTypeEnum.IP_ALLOW);
+
+        if (!ips.isEmpty()) {
+            if (dto.ip().isEmpty()) {
+                return deny(UrlAccessRuleTypeEnum.IP_ALLOW, "Ip is required", 400);
+            }
+
+            if (ips.stream().noneMatch(dto.ip().get()::equalsIgnoreCase)) {
+                return deny(UrlAccessRuleTypeEnum.IP_ALLOW, "IP not allowed", 403);
+            }
+        }
+
+        return Optional.empty();
+    }
+
+    private List<String> valuesOf(List<UrlAccessRuleModel> rules, UrlAccessRuleTypeEnum type) {
+        return rules.stream()
+                .filter(rule -> rule.getType() == type)
+                .map(UrlAccessRuleModel::getRuleValue)
+                .toList();
+    }
+
+    private Optional<Denial> checkRules(
+            UrlModel url,
+            List<UrlAccessRuleModel> rules,
+            AccessContextDTO dto,
+            LocalDateTime now
+    ) {
+        for (UrlAccessRuleModel rule : rules) {
+            Optional<Denial> denial = checkRule(url, rule, dto, now);
+
+            if (denial.isPresent()) return denial;
+        }
+
+        return Optional.empty();
+    }
+
+    private Optional<Denial> checkRule(
+            UrlModel url,
+            UrlAccessRuleModel rule,
+            AccessContextDTO dto,
+            LocalDateTime now
+    ) {
+        UrlAccessRuleTypeEnum type = rule.getType();
+        String value = rule.getRuleValue();
+
+        return switch (type) {
+            case EXPIRES_AT -> {
+                LocalDateTime expiresAt = rule.getExpiresAt() != null
+                        ? rule.getExpiresAt()
+                        : LocalDateTime.parse(value);
+
+                yield denyIf(!expiresAt.isAfter(now), type, "Link expired", 403);
+            }
+
+            case PASSWORD -> checkPassword(value, dto);
+
+            case COUNTRY_BLOCK -> dto.countryCode().isEmpty()
+                    ? deny(type, "Country Code is required", 400)
+                    : denyIf(dto.countryCode().get().equalsIgnoreCase(value), type, "This country is blocked", 403);
+
+            case IP_BLOCK -> dto.ip().isEmpty()
+                    ? deny(type, "Ip is required", 400)
+                    : denyIf(dto.ip().get().equalsIgnoreCase(value), type, "This IP is blocked", 403);
+
+            case REQUIRE_AUTH ->
+                    denyIf(!dto.authenticated().orElse(false), type, "Authentication required", 401);
+
+            case USER_AGENT_BLOCK -> dto.browser().isEmpty()
+                    ? deny(type, "Browser is required", 400)
+                    : denyIf(dto.browser().get().name().equalsIgnoreCase(value), type, "Browser blocked", 403);
+
+            case RATE_LIMIT -> {
+                if (dto.ip().isEmpty()) yield deny(type, "Ip is required", 400);
+
+                long current = redis.increment(
+                        "rate-limit:" + url.getId() + ":" + dto.ip().get(),
+                        Duration.ofMinutes(1)
+                );
+
+                yield denyIf(current > Long.parseLong(value), type, "Too many requests", 429);
+            }
+
+            // COUNTRY_ALLOW and IP_ALLOW are checked as a group and MAX_CLICKS is always the last one
+            default -> Optional.empty();
+        };
+    }
+
+    private Optional<Denial> checkPassword(String expected, AccessContextDTO dto) {
+        String password = dto.password().orElse(null);
+
+        if (password == null || password.isBlank()) {
+            return deny(UrlAccessRuleTypeEnum.PASSWORD, "Password required", 401);
+        }
+
+        // Rules created before the hash was adopted still have the plain value
+        boolean matches = expected.startsWith("$2")
+                ? passwordEncoder.matches(password, expected)
+                : MessageDigest.isEqual(
+                        expected.getBytes(StandardCharsets.UTF_8),
+                        password.getBytes(StandardCharsets.UTF_8)
+                );
+
+        return denyIf(!matches, UrlAccessRuleTypeEnum.PASSWORD, "Invalid password", 401);
+    }
+
+    private UrlModel chooseDestination(
+            UrlModel url,
+            List<UrlRedirectRuleModel> redirectRules,
+            AccessContextDTO dto,
+            LocalDateTime now
+    ) {
+        return redirectRules.stream()
+                .filter(UrlRedirectRuleModel::isActive)
+                .filter(rule -> rule.getStartAt() == null || !now.isBefore(rule.getStartAt()))
+                .filter(rule -> rule.getEndAt() == null || !now.isAfter(rule.getEndAt()))
+                .filter(rule -> matches(rule, dto))
+                .max(Comparator.comparingInt(rule -> rule.getPriority() == null ? 0 : rule.getPriority()))
+                .map(rule -> {
+                    UrlModel redirectUrl = new UrlModel();
+
+                    redirectUrl.setId(url.getId());
+                    redirectUrl.setShortCode(url.getShortCode());
+                    redirectUrl.setOriginalUrl(rule.getRedirectUrl());
+
+                    return redirectUrl;
+                })
+                .orElse(url);
     }
 
     private boolean matches(UrlRedirectRuleModel rule, AccessContextDTO dto) {
-        if (rule.getCountryCode() != null && (dto.countryCode().isEmpty() || !rule.getCountryCode().equalsIgnoreCase(dto.countryCode().get()))) return false;
-        if (rule.getRegion() != null && (dto.region().isEmpty() || !rule.getRegion().equalsIgnoreCase(dto.region().get()))) return false;
-        if (rule.getContinent() != null && (dto.continent().isEmpty() || rule.getContinent() != dto.continent().get())) return false;
-        if (rule.getOs() != null && (dto.os().isEmpty() || rule.getOs() != dto.os().get())) return false;
-        if (rule.getBrowser() != null && (dto.browser().isEmpty() || rule.getBrowser() != dto.browser().get())) return false;
-        return true;
+        return matchesText(rule.getCountryCode(), dto.countryCode())
+                && matchesText(rule.getRegion(), dto.region())
+                && matchesEnum(rule.getContinent(), dto.continent())
+                && matchesEnum(rule.getOs(), dto.os())
+                && matchesEnum(rule.getBrowser(), dto.browser());
+    }
+
+    private boolean matchesText(String expected, Optional<String> actual) {
+        return expected == null
+                || expected.isBlank()
+                || actual.filter(expected::equalsIgnoreCase).isPresent();
+    }
+
+    private <E extends Enum<E>> boolean matchesEnum(E expected, Optional<E> actual) {
+        return expected == null || actual.filter(expected::equals).isPresent();
+    }
+
+    private void publishClick(UrlModel url, AccessContextDTO dto, Denial denial, boolean redirectCounted) {
+        clickPublisher.publish(new UrlClickedEvent(
+                UUID.randomUUID().toString(),
+                url.getId(),
+                Instant.now(),
+                dto.countryCode().orElse(null),
+                dto.continent().orElse(null),
+                dto.device().orElse(null),
+                dto.os().orElse(null),
+                dto.browser().orElse(null),
+                dto.referrer().orElse(null),
+                denial == null ? null : denial.type(),
+                redirectCounted
+        ));
+    }
+
+    private Optional<Denial> deny(UrlAccessRuleTypeEnum type, String message, int statusCode) {
+        return Optional.of(new Denial(type, message, statusCode));
+    }
+
+    private Optional<Denial> denyIf(boolean denied, UrlAccessRuleTypeEnum type, String message, int statusCode) {
+        return denied ? deny(type, message, statusCode) : Optional.empty();
+    }
+
+    private record Denial(UrlAccessRuleTypeEnum type, String message, int statusCode) {
     }
 }

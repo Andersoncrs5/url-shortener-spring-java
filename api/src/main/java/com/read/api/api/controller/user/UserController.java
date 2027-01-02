@@ -1,5 +1,7 @@
 package com.read.api.api.controller.user;
 
+import org.springframework.http.HttpStatus;
+import com.read.api.infrastructure.config.security.AccessGuard;
 import com.read.api.api.controller.base.RestApiController;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.api.dto.user.UserDTO;
@@ -30,6 +32,7 @@ public class UserController implements UserControllerDocs {
     ExistsEmailUserUseCase existsEmail;
     ExistsUserByNameUseCase existsName;
     UserMapperController mapper;
+    AccessGuard accessGuard;
 
     @Override
     @RateLimited("read-low")
@@ -51,6 +54,12 @@ public class UserController implements UserControllerDocs {
             @PathVariable Long id,
             @RequestHeader("X-Idempotency-Key") String idempotencyKey
     ) {
+        if (!accessGuard.canRead(id)) {
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(ResponseHTTP.error("User not found", idempotencyKey));
+        }
+
         Result<UserModel> result = findByIdUser.execute(id);
 
         if (result.isFailure()) {

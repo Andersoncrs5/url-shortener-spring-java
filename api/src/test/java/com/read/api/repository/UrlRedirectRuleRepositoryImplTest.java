@@ -1,5 +1,6 @@
 package com.read.api.repository;
 
+import org.springframework.data.mongodb.core.query.Query;
 import com.read.api.api.dto.urlRedirectRule.UrlRedirectRuleFilter;
 import com.read.api.domain.model.UrlRedirectRuleModel;
 import com.read.api.infrastructure.persistence.entity.UrlRedirectRuleEntity;
@@ -19,9 +20,7 @@ public class UrlRedirectRuleRepositoryImplTest extends BaseRepositoryTest {
 
     @BeforeEach
     void setup() {
-        template.dropCollection(
-                UrlRedirectRuleEntity.class
-        );
+        template.remove(new Query(), UrlRedirectRuleEntity.class);
     }
 
     @Test

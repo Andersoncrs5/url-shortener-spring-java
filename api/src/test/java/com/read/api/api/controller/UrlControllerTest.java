@@ -20,7 +20,7 @@ public class UrlControllerTest extends BaseIntegrationTest {
 
     @Test
     void shouldFindAllUrl() throws Exception {
-        String token = this.createUser();
+        String token = createAdmin();
         ArrayList<UrlModel> rules = this.createUrlMany(10);
 
         MvcResult result = mockMvc.perform(get(this.URL)
@@ -37,7 +37,7 @@ public class UrlControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnUrlWhenFindById() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         UrlModel url = createUrl();
 
@@ -79,7 +79,7 @@ public class UrlControllerTest extends BaseIntegrationTest {
     @Test
     void shouldReturnNotFoundWhenFindById() throws Exception {
 
-        String token = createUser();
+        String token = createAdmin();
 
         MvcResult result =
                 mockMvc.perform(
@@ -118,14 +118,10 @@ public class UrlControllerTest extends BaseIntegrationTest {
                 .andExpect(status().is3xxRedirection())
                 .andReturn();
 
-        String json = result.getResponse().getContentAsString();
-        TypeReference<ResponseHTTP<UrlDTO>> typeRef = new TypeReference<>() {};
-        ResponseHTTP<UrlDTO> response = objectMapper.readValue(json, typeRef);
-
-        assertThat(response.status()).isTrue();
-        assertThat(response.data()).isNotNull();
-        assertThat(response.data().getId()).isEqualTo(url.getId());
-        assertThat(response.data().getShortCode()).isEqualTo(shortCode);
+        assertThat(result.getResponse().getStatus()).isEqualTo(302);
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo(url.getOriginalUrl());
+        assertThat(result.getResponse().getHeader("Cache-Control")).contains("no-store");
+        assertThat(result.getResponse().getContentAsString()).isEmpty();
     }
 
     @Test

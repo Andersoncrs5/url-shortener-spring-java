@@ -1,5 +1,6 @@
 package com.read.api.domain.model.base;
 
+import lombok.Setter;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.FieldDefaults;
@@ -7,6 +8,7 @@ import lombok.experimental.FieldDefaults;
 import java.util.Map;
 
 @Getter
+@Setter
 @FieldDefaults(level = AccessLevel.PROTECTED)
 public abstract class BaseMetric {
 

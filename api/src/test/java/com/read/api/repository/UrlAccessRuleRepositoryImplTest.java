@@ -1,5 +1,6 @@
 package com.read.api.repository;
 
+import org.springframework.data.mongodb.core.query.Query;
 import com.read.api.api.dto.urlAccessRule.UrlAccessRuleFilter;
 import com.read.api.domain.model.UrlAccessRuleModel;
 import com.read.api.infrastructure.persistence.entity.UrlAccessRuleEntity;
@@ -15,7 +16,7 @@ public class UrlAccessRuleRepositoryImplTest extends BaseRepositoryTest {
 
     @BeforeEach
     void setup() {
-        template.dropCollection(UrlAccessRuleEntity.class);
+        template.remove(new Query(), UrlAccessRuleEntity.class);
     }
 
     @Test

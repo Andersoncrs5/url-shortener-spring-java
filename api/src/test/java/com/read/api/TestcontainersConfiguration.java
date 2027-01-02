@@ -7,6 +7,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.utility.DockerImageName;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
@@ -27,6 +28,16 @@ public class TestcontainersConfiguration {
 	@ServiceConnection
 	MongoDBContainer mongoDbContainer() {
 		return new MongoDBContainer(DockerImageName.parse("mongo:latest")).withReplicaSet();
+	}
+
+	@Bean
+	DynamicPropertyRegistrar mongoContainerProperties(MongoDBContainer mongo) {
+		return registry -> registry.add("spring.data.mongodb.uri", mongo::getReplicaSetUrl);
+	}
+
+	@Bean
+	DynamicPropertyRegistrar kafkaContainerProperties(KafkaContainer kafka) {
+		return registry -> registry.add("spring.kafka.bootstrap-servers", kafka::getBootstrapServers);
 	}
 
 	@Bean

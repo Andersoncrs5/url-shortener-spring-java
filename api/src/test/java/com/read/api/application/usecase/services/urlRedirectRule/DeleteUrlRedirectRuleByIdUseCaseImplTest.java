@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.services.urlRedirectRule;
 
+import static org.mockito.ArgumentMatchers.anyInt;
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.urlRedirectRule.DeleteUrlRedirectRuleByIdUseCaseImpl;
 import com.read.api.domain.model.UrlModel;
@@ -37,6 +39,9 @@ class DeleteUrlRedirectRuleByIdUseCaseImplTest extends BaseUseCaseTest {
     @Mock
     private UrlRepository urlRepository;
 
+    @Mock
+    private UrlResolutionCacheService cache;
+
     @InjectMocks
     private DeleteUrlRedirectRuleByIdUseCaseImpl useCase;
 
@@ -46,7 +51,6 @@ class DeleteUrlRedirectRuleByIdUseCaseImplTest extends BaseUseCaseTest {
         Long urlId = 2L;
 
         UrlModel url = new UrlModel();
-        url.getMetric().incrementRedirectRuleCount();
 
         when(repository.findUrlIdById(ruleId))
                 .thenReturn(Optional.of(urlId));
@@ -63,13 +67,11 @@ class DeleteUrlRedirectRuleByIdUseCaseImplTest extends BaseUseCaseTest {
         assertThat(result.getStatusCode()).isEqualTo(200);
         assertThat(result.getValue()).isNull();
 
-        assertThat(url.getMetric().getRedirectRuleCount()).isZero();
-
         InOrder order = inOrder(repository, urlRepository);
         order.verify(repository).findUrlIdById(ruleId);
         order.verify(repository).deleteById(ruleId);
         order.verify(urlRepository).findById(urlId);
-        order.verify(urlRepository).save(url);
+        order.verify(urlRepository).incrementRedirectRuleCount(urlId, -1);
 
         verifyNoMoreInteractions(repository, urlRepository);
     }
@@ -135,32 +137,9 @@ class DeleteUrlRedirectRuleByIdUseCaseImplTest extends BaseUseCaseTest {
         verify(repository).findUrlIdById(ruleId);
         verify(repository).deleteById(ruleId);
         verify(urlRepository).findById(urlId);
-        verify(urlRepository, never()).save(any());
+        verify(urlRepository, never()).incrementRedirectRuleCount(anyLong(), anyInt());
 
         verifyNoMoreInteractions(repository, urlRepository);
     }
 
-    @Test
-    void should_not_decrement_below_zero() {
-        Long ruleId = 10L;
-        Long urlId = 20L;
-
-        UrlModel url = new UrlModel();
-
-        when(repository.findUrlIdById(ruleId))
-                .thenReturn(Optional.of(urlId));
-
-        when(repository.deleteById(ruleId))
-                .thenReturn(1);
-
-        when(urlRepository.findById(urlId))
-                .thenReturn(Optional.of(url));
-
-        Result<Void> result = useCase.execute(ruleId);
-
-        assertThat(result.isSuccess()).isTrue();
-        assertThat(url.getMetric().getRedirectRuleCount()).isZero();
-
-        verify(urlRepository).save(url);
-    }
 }

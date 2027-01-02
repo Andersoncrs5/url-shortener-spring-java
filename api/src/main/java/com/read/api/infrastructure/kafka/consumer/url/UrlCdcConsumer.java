@@ -59,9 +59,8 @@ public class UrlCdcConsumer extends AbstractCdcConsumer<UrlCdcEvent> {
                     TopicEnum.URLS_DLQ
             );
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            log.error(e.getMessage(), e);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+            log.error("Invalid CDC payload", e);
+            deadLetterPublisher.publish(TopicEnum.URLS_DLQ, payload, e);
         }
 
     }

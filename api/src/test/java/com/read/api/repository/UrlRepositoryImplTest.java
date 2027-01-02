@@ -1,5 +1,6 @@
 package com.read.api.repository;
 
+import org.springframework.data.mongodb.core.query.Query;
 import com.read.api.api.dto.url.UrlFilter;
 import com.read.api.domain.model.UrlModel;
 import com.read.api.infrastructure.persistence.entity.UrlEntity;
@@ -17,7 +18,7 @@ public class UrlRepositoryImplTest extends BaseRepositoryTest {
 
     @BeforeEach
     void setup() {
-        template.dropCollection(UrlEntity.class);
+        template.remove(new Query(), UrlEntity.class);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.read.api.infrastructure.persistence.entity;
 
+import org.springframework.data.mongodb.core.index.Indexed;
 import com.read.api.domain.enums.UrlAccessRuleTypeEnum;
 import com.read.api.infrastructure.persistence.entity.base.BaseEntity;
 import lombok.AccessLevel;
@@ -15,6 +16,7 @@ import java.time.LocalDateTime;
 @Document(collection = "urlAccessRules")
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class UrlAccessRuleEntity extends BaseEntity {
+    @Indexed
     Long urlId;
 
     UrlAccessRuleTypeEnum type;

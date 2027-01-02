@@ -1,5 +1,6 @@
 package com.read.api.api.controller.urlTag;
 
+import com.read.api.infrastructure.config.security.AccessGuard;
 import com.read.api.api.controller.base.RestApiController;
 import com.read.api.api.dto.ResponseHTTP;
 import com.read.api.api.dto.tag.UrlTagDTO;
@@ -22,6 +23,7 @@ import org.springframework.http.ResponseEntity;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UrlTagController implements UrlTagControllerDocs {
     UrlTagMapperController mapper;
+    AccessGuard accessGuard;
 
     FindFilterUrlTagUseCase findAll;
     FindUrlTagByIdUseCase findById;
@@ -35,6 +37,8 @@ public class UrlTagController implements UrlTagControllerDocs {
             UrlTagFilter filter,
             UrlTagPageRequestDTO page
     ) {
+        if (!accessGuard.isAdmin()) filter.setUserId(accessGuard.requireUserId());
+
         Page<UrlTagModel> result = findAll.execute(filter, page.toPageable());
 
         var items = result.map(mapper::toDTO);
@@ -49,6 +53,10 @@ public class UrlTagController implements UrlTagControllerDocs {
     ) {
         Result<UrlTagModel> result = findById.execute(id);
 
+        if (result.isSuccess() && !accessGuard.canRead(result.getValue().getUserId())) {
+            result = Result.failure("Url Tag not found", 404);
+        }
+
         if (result.isFailure()) {
             return ResponseEntity
                     .status(result.getStatusCode())
@@ -59,7 +67,7 @@ public class UrlTagController implements UrlTagControllerDocs {
                 .body(
                         ResponseHTTP.success(
                                 mapper.toDTO(result.getValue()),
-                                "Url Tag not found"
+                                "Url Tag found"
                         )
                 );
 

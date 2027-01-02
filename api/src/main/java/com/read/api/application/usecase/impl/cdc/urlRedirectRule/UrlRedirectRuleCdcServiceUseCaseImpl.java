@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.impl.cdc.urlRedirectRule;
 
+import com.read.api.domain.exceptions.CdcProcessingException;
+import java.time.Duration;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.cdc.urlRedirectRule.UrlRedirectRuleCdcServiceUseCase;
 import com.read.api.application.usecase.interfaces.urlRedirectRule.DeleteUrlRedirectRuleByIdUseCase;
@@ -23,6 +25,8 @@ import lombok.extern.slf4j.Slf4j;
 public class UrlRedirectRuleCdcServiceUseCaseImpl
         implements UrlRedirectRuleCdcServiceUseCase {
 
+    private static final Duration DEDUPLICATION_TTL = Duration.ofDays(2);
+
     InsertUrlRedirectRuleUseCase insert;
     SaveUrlRedirectRuleUseCase save;
     DeleteUrlRedirectRuleByIdUseCase delete;
@@ -37,7 +41,7 @@ public class UrlRedirectRuleCdcServiceUseCaseImpl
             TiCdcEvent<UrlRedirectRuleCdcEvent> event
     ) {
 
-        String eventId = event.table() + ":" + event.ts() + ":" + event.es();
+        String eventId = event.deduplicationKey();
 
         if (redis.exists(eventId)) {
 
@@ -62,10 +66,9 @@ public class UrlRedirectRuleCdcServiceUseCaseImpl
             }
 
             if (success) {
-                redis.save(
-                        eventId,
-                        "processed"
-                );
+                redis.save(eventId, "processed", DEDUPLICATION_TTL);
+            } else {
+                throw new CdcProcessingException("CDC event was not applied: " + eventId);
             }
 
         } catch (Exception exception) {
@@ -75,6 +78,9 @@ public class UrlRedirectRuleCdcServiceUseCaseImpl
                     eventId,
                     exception
             );
+
+
+            throw exception;
 
         }
     }
@@ -113,20 +119,17 @@ public class UrlRedirectRuleCdcServiceUseCaseImpl
             TiCdcEvent<UrlRedirectRuleCdcEvent> event
     ) {
 
-        if (event.old() == null
-                || event.old().isEmpty()) {
+        if (event.deletedRow() == null) {
 
             return false;
         }
 
         Long ruleId =
-                event.old()
-                        .getFirst()
-                        .id();
+                event.deletedRow().id();
 
         var result =
                 delete.execute(ruleId);
 
-        return result.isSuccess();
+        return result.isSuccess() || result.getStatusCode() == 404;
     }
 }

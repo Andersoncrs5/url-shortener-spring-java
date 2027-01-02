@@ -23,7 +23,9 @@ public class InsertUrlTagUseCaseImpl implements InsertUrlTagUseCase {
     @Retry(name = "insert")
     @ObservedMetric("url.tag.insert")
     public Result<UrlTagModel> execute(UrlTagModel model) {
-        UrlTagModel save = repository.insert(model);
+        UrlTagModel save = repository.existsById(model.getId())
+                ? repository.save(model)
+                : repository.insert(model);
 
         return Result.success(save, 200);
     }

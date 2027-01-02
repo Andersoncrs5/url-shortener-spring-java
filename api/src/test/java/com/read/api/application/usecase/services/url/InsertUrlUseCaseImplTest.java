@@ -1,5 +1,6 @@
 package com.read.api.application.usecase.services.url;
 
+import com.read.api.domain.service.UrlResolutionCacheService;
 import com.read.api.application.usecase.base.BaseUseCaseTest;
 import com.read.api.application.usecase.impl.url.InsertUrlUseCaseImpl;
 import com.read.api.domain.model.UrlModel;
@@ -20,6 +21,9 @@ class InsertUrlUseCaseImplTest extends BaseUseCaseTest {
 
     @Mock
     private UrlRepository repository;
+
+    @Mock
+    private UrlResolutionCacheService cache;
 
     @InjectMocks
     private InsertUrlUseCaseImpl useCase;
@@ -46,11 +50,7 @@ class InsertUrlUseCaseImplTest extends BaseUseCaseTest {
 
         verify(repository).insert(url);
 
-        verify(redis).save(
-                eq("url:abc123"),
-                eq(url),
-                eq(Duration.ofMinutes(10))
-        );
+        verify(cache).evict("abc123");
     }
 
     @Test
@@ -65,11 +65,7 @@ class InsertUrlUseCaseImplTest extends BaseUseCaseTest {
 
         useCase.execute(url);
 
-        verify(redis).save(
-                eq("url:my-custom-code"),
-                eq(url),
-                eq(Duration.ofMinutes(10))
-        );
+        verify(cache).evict("my-custom-code");
 
         verify(repository).insert(url);
     }

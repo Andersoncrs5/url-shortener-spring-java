@@ -1,5 +1,7 @@
 package com.read.api.application.usecase.impl.cdc.url;
 
+import com.read.api.domain.exceptions.CdcProcessingException;
+import java.time.Duration;
 import com.read.api.application.usecase.base.UseCase;
 import com.read.api.application.usecase.interfaces.cdc.url.UrlCdcServiceUseCase;
 import com.read.api.application.usecase.interfaces.url.DeleteUrlByIdUseCase;
@@ -22,6 +24,8 @@ import lombok.extern.slf4j.Slf4j;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UrlCdcServiceUseCaseImpl implements UrlCdcServiceUseCase {
 
+    private static final Duration DEDUPLICATION_TTL = Duration.ofDays(2);
+
     InsertUrlUseCase insert;
     SaveUrlUseCase save;
     DeleteUrlByIdUseCase delete;
@@ -36,7 +40,7 @@ public class UrlCdcServiceUseCaseImpl implements UrlCdcServiceUseCase {
             TiCdcEvent<UrlCdcEvent> event
     ) {
 
-        String eventId = event.table() + ":" + event.ts() + ":" + event.es();
+        String eventId = event.deduplicationKey();
 
         if (redis.exists(eventId)) {
             log.debug("Ignoring duplicated CDC event: {}", eventId);
@@ -57,11 +61,15 @@ public class UrlCdcServiceUseCaseImpl implements UrlCdcServiceUseCase {
             }
 
             if (success) {
-                redis.save(eventId, "processed");
+                redis.save(eventId, "processed", DEDUPLICATION_TTL);
+            } else {
+                throw new CdcProcessingException("CDC event was not applied: " + eventId);
             }
 
         } catch (Exception exception) {
             log.error("Error processing URL CDC event: {}", eventId, exception);
+
+            throw exception;
         }
     }
 
@@ -114,18 +122,18 @@ public class UrlCdcServiceUseCaseImpl implements UrlCdcServiceUseCase {
     private boolean processDelete(
             TiCdcEvent<UrlCdcEvent> event
     ) {
-        if (event.old() == null || event.old().isEmpty()) {
+        if (event.deletedRow() == null) {
             log.error("Delete event without old data");
 
             return false;
         }
 
-        Long urlId = event.old().getFirst().id();
+        Long urlId = event.deletedRow().id();
 
         var result =
                 delete.execute(urlId);
 
-        if (result.isFailure()) {
+        if (result.isFailure() && result.getStatusCode() != 404) {
 
             log.error(
                     "Error deleting url: {}",

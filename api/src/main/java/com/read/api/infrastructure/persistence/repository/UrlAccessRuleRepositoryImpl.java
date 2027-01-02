@@ -102,7 +102,7 @@ public class UrlAccessRuleRepositoryImpl
 
             applyBaseFilter(query, filter);
 
-            QueryUtils.addEquals(query, "urlId", filter.getUrlId());
+            QueryUtils.addOwned(query, "urlId", filter.getUrlId(), filter.getReadableUrlIds());
             QueryUtils.addEquals(query, "type", filter.getType());
             QueryUtils.addLike(query, "ruleValue", filter.getRuleValue());
             QueryUtils.addEquals(query, "active", filter.getActive());
@@ -129,7 +129,7 @@ public class UrlAccessRuleRepositoryImpl
     @Retry(name = "database")
     public List<UrlAccessRuleModel> findAllByUrlId(Long urlId) {
         return retryTranslator.execute(() -> repository
-                .findAllByUrlIdAndActiveTrueAndExpiresAtAfter(urlId, LocalDateTime.now())
+                .findAllApplicable(urlId, LocalDateTime.now())
                 .stream()
                 .map(mapper::toModel)
                 .toList());
